@@ -6354,8 +6354,23 @@
       bar(ctx, 662, 78, 130, 8, pct, pct >= 1 ? '#5a8a52' : '#c07832', barBg);
     }
 
-    // событие дня или час пик
-    if (o.rush) {
+    // покупатель занимает место события дня: отдельная карточка больше
+    // не висит над дверью склада
+    if (o.customer && !o.dialog) {
+      var cc = o.customer;
+      txt(ctx, 'У СТОЙКИ', 828, 36, 13, sub, 800);
+      var nm = fitTxt(ctx, cc.name || 'Покупатель', 168, 19, 700, 14);
+      txt(ctx, nm.text, 828, 66, nm.size, ink, 700);
+      var kindName = { return: 'возврат', question: 'вопрос', resolve: 'претензия', 'fitting-back': 'из примерочной', late: 'опоздавший', courier: 'курьер', guest: 'гость', shady: 'странный тип' }[cc.kind] || '';
+      var info = cc.code ? (cc.masked ? 'код ••••' : 'код ' + cc.code) : (kindName || '');
+      if (info) {
+        var inf = fitTxt(ctx, info, 118, 17, 800, 12);
+        txt(ctx, inf.text, 1112, 66, inf.size, cc.code ? money : sub, 800, 'right');
+      }
+      var pc = cc.patience > 0.6 ? good : cc.patience > 0.3 ? '#b58a2a' : bad;
+      bar(ctx, 828, 80, 284, 8, cc.patience, pc, barBg);
+      txt(ctx, 'ТЕРПЕНИЕ', 828, 96, 10, sub, 800);
+    } else if (o.rush) {
       txt(ctx, 'ЧАС ПИК · ' + Math.ceil(Math.max(0, o.rush.left)) + ' с', 828, 48, 19, warn, 900);
       bar(ctx, 828, 62, 280, 12, Math.max(0, o.rush.left / Math.max(1, o.rush.total)), '#c07832', barBg);
       txt(ctx, 'чаевые +40%', 828, 90, 13, 'rgba(122,59,46,0.75)', 700);
@@ -6370,29 +6385,8 @@
       txt(ctx, '×' + o.streak, 1244, 70, 24, o.streak >= 5 ? money : ink, 800, 'right');
     }
 
-    // карточка покупателя (в диалоге её заменяет лист разговора)
-    if (o.customer && !o.dialog) {
-      var cc = o.customer;
-      hudNote(ctx, 16, 116, 560, 176, { r: 16, tape: true });
-      txt(ctx, 'У СТОЙКИ', 36, 142, 16, sub, 800);
-      var nm = fitTxt(ctx, cc.name || 'Покупатель', 500, 25, 700, 18);
-      txt(ctx, nm.text, 36, 176, nm.size, ink, 700);
-      if (cc.moodLabel) {
-        var moodW = txtW(ctx, cc.moodLabel, 18, 700) + 44;
-        fillRR(ctx, 36, 188, moodW, 30, 15, 'rgba(242,153,74,0.16)');
-        txt(ctx, cc.moodIcon || '🙂', 52, 209, 16, '#8a5a24', 700, 'center');
-        txt(ctx, cc.moodLabel, 66, 209, 18, '#8a5a24', 700);
-      }
-      if (cc.parcels > 1) txt(ctx, cc.parcels + ' посылки', 552, 209, 16, '#3f6f62', 700, 'right');
-      if (cc.code) txt(ctx, cc.masked ? 'код ••••' : 'код ' + cc.code, 36, 246, 22, money, 800);
-      else {
-        var kindName = { return: 'возврат', question: 'вопрос', resolve: 'претензия', 'fitting-back': 'из примерочной', late: 'опоздавший', courier: 'курьер', guest: 'гость', shady: 'странный тип' }[cc.kind] || '';
-        if (kindName) txt(ctx, kindName, 36, 246, 20, sub, 600);
-      }
-      txt(ctx, 'ТЕРПЕНИЕ', 36, 268, 15, sub, 800);
-      var pc = cc.patience > 0.6 ? good : cc.patience > 0.3 ? '#b58a2a' : bad;
-      bar(ctx, 140, 261, 416, 13, cc.patience, pc, barBg);
-    }
+    // карточка покупателя переехала в верхнюю строку HUD:
+    // отдельная плашка больше не закрывает дверь склада
 
     // задачи смены (крупно, справа; в обучении их заменяет панель обучения)
     if (o.objectives && o.objectives.length && !o.tutorial) {
