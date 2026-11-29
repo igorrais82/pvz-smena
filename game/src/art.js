@@ -6507,12 +6507,31 @@
       txt(ctx, '×' + o.streak, 790, 72, 28, hot ? money : ink, 800);
     }
 
-    // событие дня и час пик: коротко, без описаний
-    if (o.dayMod || o.rush) {
+    // верхнее окно: покупатель у стойки, событие дня или час пик
+    if ((o.customer && !o.dialog) || o.dayMod || o.rush) {
       var rx = 962, ry = 16, rw = 298, rh = 84;
       var rushOn = !!o.rush;
-      hudNote(ctx, rx, ry, rw, rh, { r: 16, danger: rushOn });
-      if (rushOn) {
+      var lowPat = !!(o.customer && !o.dialog && o.customer.patience <= 0.3);
+      hudNote(ctx, rx, ry, rw, rh, { r: 16, danger: rushOn || lowPat });
+      if (o.customer && !o.dialog) {
+        var cc = o.customer;
+        txt(ctx, 'У СТОЙКИ', rx + 18, ry + 30, 10, sub, 800);
+        if (cc.moodLabel) {
+          var mood = fitTxt(ctx, (cc.moodIcon || '') + ' ' + cc.moodLabel, 130, 11, 700, 9);
+          txt(ctx, mood.text, rx + rw - 18, ry + 30, mood.size, '#8a5a24', 700, 'right');
+        }
+        var nm = fitTxt(ctx, cc.name || 'Покупатель', 150, 17, 700, 12);
+        txt(ctx, nm.text, rx + 18, ry + 54, nm.size, ink, 700);
+        var kindName = { return: 'возврат', question: 'вопрос', resolve: 'претензия', 'fitting-back': 'из примерочной', late: 'опоздавший', courier: 'курьер', guest: 'гость из другого мира', shady: 'странный тип' }[cc.kind] || '';
+        var info = cc.code ? (cc.masked ? 'код ••••' : 'код ' + cc.code) : kindName;
+        if (info) {
+          var inf = fitTxt(ctx, info, 104, 14, 800, 10);
+          txt(ctx, inf.text, rx + rw - 18, ry + 54, inf.size, cc.code ? money : sub, 800, 'right');
+        }
+        txt(ctx, 'ТЕРПЕНИЕ', rx + 18, ry + 74, 9, sub, 800);
+        var pc = cc.patience > 0.6 ? good : cc.patience > 0.3 ? '#b58a2a' : bad;
+        bar(ctx, rx + 96, ry + 67, rw - 114, 8, cc.patience, pc, barBg);
+      } else if (rushOn) {
         txt(ctx, 'ЧАС ПИК', rx + 18, ry + 32, 14, warn, 900);
         var left = Math.max(0, o.rush.left);
         txt(ctx, Math.ceil(left) + ' с', rx + rw - 18, ry + 32, 14, bad, 800, 'right');
@@ -6521,30 +6540,6 @@
         var ev = fitTxt(ctx, (o.dayMod.icon || '☀') + ' ' + String(o.dayMod.label || '').toUpperCase(), rw - 36, 14, 900, 11);
         txt(ctx, ev.text, rx + 18, ry + 50, ev.size, '#7a3b2e', 900);
       }
-    }
-
-    // карточка текущего покупателя
-    if (o.customer && !o.dialog) {
-      var cc = o.customer;
-      hudNote(ctx, 20, 116, 348, 154, { r: 14, tape: true });
-      txt(ctx, 'У СТОЙКИ', 38, 138, 10, sub, 800);
-      txt(ctx, cc.name || 'Покупатель', 38, 164, 18, ink, 700);
-      if (cc.moodLabel) {
-        var moodW = txtW(ctx, cc.moodLabel, 12, 700) + 34;
-        fillRR(ctx, 38, 174, moodW, 22, 11, 'rgba(242,153,74,0.16)');
-        txt(ctx, cc.moodIcon || '🙂', 50, 190, 12, '#8a5a24', 700, 'center');
-        txt(ctx, cc.moodLabel, 62, 190, 12, '#8a5a24', 700);
-      }
-      if (cc.code) {
-        txt(ctx, cc.masked ? 'код ••••' : 'код ' + cc.code, 38, 216, 15, money, 700);
-      } else {
-        var kindName = { return: 'возврат', question: 'вопрос', resolve: 'претензия', 'fitting-back': 'из примерочной', late: 'опоздавший', courier: 'курьер', guest: 'гость из другого мира', shady: 'странный тип' }[cc.kind] || '';
-        if (kindName) txt(ctx, kindName, 38, 216, 13, sub, 600);
-      }
-      if (cc.parcels > 1) txt(ctx, cc.parcels + ' посылки', 230, 216, 12, '#3f6f62', 700);
-      txt(ctx, 'ТЕРПЕНИЕ', 38, 237, 9, sub, 800);
-      var pc = cc.patience > 0.6 ? good : cc.patience > 0.3 ? '#b58a2a' : bad;
-      bar(ctx, 38, 244, 312, 9, cc.patience, pc, barBg);
     }
 
     // задачи смены
