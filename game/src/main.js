@@ -51,8 +51,9 @@
     var forced = parseFloat(params.get('ui') || '');
     var w = window.innerWidth || 1280;
     var h = window.innerHeight || 720;
-    // телефон/небольшой планшет: компактный HUD и крупнее шрифт
-    var compact = w < 1000 || h < 540;
+    // телефон/небольшой планшет: компактный HUD и крупнее шрифт.
+    // G.mobile — страховка для WebView, где ширина может прийти больше 1000.
+    var compact = !!(G.mobile && isTouch()) || w < 1000 || h < 540;
     var v;
     if (forced > 0) v = forced;
     else if (compact) v = w < 760 ? 1.32 : 1.22;

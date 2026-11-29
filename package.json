@@ -1,6 +1,6 @@
 {
   "name": "pvz-smena",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "private": true,
   "description": "ПВЗ: Смена — симулятор пункта выдачи заказов на Canvas 2D без зависимостей",
   "homepage": "https://igorrais82.github.io/pvz-smena/",

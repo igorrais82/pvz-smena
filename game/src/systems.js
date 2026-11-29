@@ -589,7 +589,7 @@
       var rowX = 28;
       var rowW = 1224;
       var ch = 60;
-      var rowY = 624;
+      var rowY = 620;
       var cw = n ? (rowW - gap * (n - 1)) / n : rowW;
       for (var ci = 0; ci < n; ci++) {
         this.choiceRects.push({
@@ -619,15 +619,7 @@
     ctx.globalAlpha = Math.min(1, this.tt * 6);
 
     // Сцена остаётся видимой, а поверх неё лежит лист из тетради.
-    if (compact) {
-      // только нижняя половина: сверху остаются покупатель и сцена
-      var mbg = ctx.createLinearGradient(0, 280, 0, 720);
-      mbg.addColorStop(0, 'rgba(8,5,4,0)');
-      mbg.addColorStop(0.35, 'rgba(8,5,4,0.30)');
-      mbg.addColorStop(1, 'rgba(8,5,4,0.52)');
-      ctx.fillStyle = mbg;
-      ctx.fillRect(0, 280, W, 440);
-    } else {
+    if (!compact) {
       var bg = ctx.createLinearGradient(0, 260, 0, 720);
       bg.addColorStop(0, 'rgba(8,5,4,0)');
       bg.addColorStop(1, 'rgba(8,5,4,0.38)');
@@ -635,23 +627,25 @@
       ctx.fillRect(0, 260, W, 460);
     }
 
+    /* На телефоне сцена уже ужата в верхнюю часть кадра, поэтому окно
+       не накрывает зал: дверь склада и остальные объекты остаются видны. */
     var page = compact
-      ? { x: 16, y: 380, w: 1248, h: 324 }
+      ? { x: 16, y: 484, w: 1248, h: 220 }
       : { x: 44, y: 330, w: 668, h: 362 };
     art.paper(ctx, page.x, page.y, page.w, page.h, {
-      r: 8, step: compact ? 24 : 24,
-      marginX: compact ? 118 : 146,
+      r: 8, step: compact ? 22 : 24,
+      marginX: compact ? 92 : 146,
       tape: true, torn: true, seed: 3.1
     });
 
-    var pr = compact ? { x: 74, y: 448, r: 48 } : { x: 120, y: 608, r: 62 };
-    var nx0 = compact ? 146 : 196;
-    var nameY = compact ? 418 : 386;
-    var textTop = compact ? 444 : 418;
-    var textW = compact ? 1086 : 466;
-    var textSize = compact ? 19 : 20;
-    var lineH = compact ? 25 : 27;
-    var maxLines = compact ? 4 : 7;
+    var pr = compact ? { x: 62, y: 574, r: 36 } : { x: 120, y: 608, r: 62 };
+    var nx0 = compact ? 118 : 196;
+    var nameY = compact ? 512 : 386;
+    var textTop = compact ? 536 : 418;
+    var textW = compact ? 1114 : 466;
+    var textSize = compact ? 15 : 20;
+    var lineH = compact ? 18 : 27;
+    var maxLines = compact ? 5 : 7;
 
     // Портрет — как фото, приклеенное к листу.
     ctx.save();
@@ -668,12 +662,12 @@
     ctx.fill();
     ctx.clip();
     if (this.person) {
-      var ph = compact ? 210 : 226;
+      var ph = compact ? 150 : 226;
       var pm = art.personMetrics(this.person, ph);
-      ctx.translate(pr.x, pr.y + 6 + pm.headCY);
+      ctx.translate(pr.x, pr.y + 4 + pm.headCY);
       art.drawPerson(ctx, this.person, 0, 0, ph, { noShadow: true, noBag: true, sway: this.tt * 1.2 });
     } else {
-      art.txt(ctx, this.icon || '☎', pr.x, pr.y + (compact ? 16 : 16), compact ? 48 : 44, '#7a3b2e', 700, 'center');
+      art.txt(ctx, this.icon || '☎', pr.x, pr.y + (compact ? 12 : 16), compact ? 34 : 44, '#7a3b2e', 700, 'center');
     }
     ctx.restore();
     // скотч над портретом
@@ -686,7 +680,7 @@
     ctx.restore();
 
     // Только имя: роль и настроение дублировали карточку покупателя.
-    art.txt(ctx, this.name, nx0, nameY, compact ? 22 : 20, '#7a3b2e', 800);
+    art.txt(ctx, this.name, nx0, nameY, compact ? 20 : 20, '#7a3b2e', 800);
 
     // Реплика с проявлением — тёмными чернилами на бумаге.
     var shown = this.text.slice(0, Math.floor(this.revealed));
@@ -702,7 +696,7 @@
     // Варианты — бумажные полоски из той же тетради.
     var n = this.choices.length;
     for (var i = 0; i < n; i++) {
-      var lsize = compact ? 17 : 17;
+      var lsize = compact ? 16 : 17;
       var r = this.choiceRects[i];
       var appear = U.clamp((this.tt - (0.12 + i * 0.06)) * 5, 0, 1);
       if (appear <= 0.01) continue;

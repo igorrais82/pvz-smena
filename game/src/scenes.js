@@ -7712,6 +7712,15 @@
     /* ---------------- отрисовка ---------------- */
     api.draw = function (ctx) {
       st.hots = buildHots();
+      /* На телефоне диалог занимает нижнюю полосу, а сцена ужимается
+         в верхнюю — так дверь склада и остальные объекты не перекрыты. */
+      var splitScene = !!(art.compact && st.dlg);
+      var splitScale = splitScene ? 484 / 720 : 1;
+      if (splitScene) {
+        ctx.save();
+        ctx.translate((1280 - 1280 * splitScale) / 2, 0);
+        ctx.scale(splitScale, splitScale);
+      }
       var night = st.clock > 18 * 60 + 30;
       var crowd = st.crowd;
       var laptopApp = st.laptop ? st.laptop.mode : 'home';
@@ -7891,6 +7900,7 @@
           t: st.moment.t || 0
         });
       }
+      if (splitScene) ctx.restore();
       if (st.dlg) st.dlg.draw(ctx);
       drawArrestOverlay(ctx);
 
