@@ -1074,13 +1074,16 @@
 
     /* ---------------- обучение первой смены ---------------- */
     var TUT_PANEL = { x: 930, y: 104, w: 332, h: 146 };
-    // на телефоне панель обучения крупнее и стоит справа, не наезжая на карточку клиента
+    // на телефоне обучение — тонкая полоса сверху, а не окно на пол-экрана
+    var TUT_PANEL_COMPACT = { x: 16, y: 12, w: 1120, h: 96 };
     function tutPanel() {
-      return art.compact ? { x: 840, y: 116, w: 424, h: 236 } : TUT_PANEL;
+      return art.compact ? TUT_PANEL_COMPACT : TUT_PANEL;
     }
     function tutSkipRect() {
       var p = tutPanel();
-      return { x: p.x + p.w - 196, y: p.y + p.h - 34, w: 184, h: 26 };
+      return art.compact
+        ? { x: p.x + p.w - 196, y: p.y + p.h - 30, w: 184, h: 22 }
+        : { x: p.x + p.w - 196, y: p.y + p.h - 34, w: 184, h: 26 };
     }
     var TUT_STEPS = [
       {
@@ -1218,18 +1221,32 @@
       var step = steps[st.tut.idx];
       if (!step) return;
       var p = tutPanel();
-      var ts = art.compact ? 1.6 : 1;
-      art.paper(ctx, p.x, p.y, p.w, p.h, {
-        r: 12, step: 18, margin: false, tape: true, torn: false, shadow: 8, seed: 1.9
-      });
-      art.txt(ctx, 'ОБУЧЕНИЕ · ПЕРВАЯ СМЕНА', p.x + 18, p.y + 24 * (art.compact ? 1.2 : 1), 11 * ts, '#7a3b2e', 800);
-      art.txt(ctx, (st.tut.idx + 1) + ' / ' + steps.length, p.x + p.w - 18, p.y + 24 * (art.compact ? 1.2 : 1), 11 * ts, '#9a6a1f', 800, 'right');
+      var compact = !!art.compact;
       var tx = typeof step.text === 'function' ? step.text() : step.text;
-      wrap(ctx, tx, p.x + 18, p.y + (art.compact ? 58 : 50), p.w - 36, 12.5 * ts, '#33404b', 600, 16 * ts);
-      if (step.where) art.txt(ctx, step.where, p.x + 18, p.y + p.h - 40, 11 * ts, 'rgba(122,59,46,0.78)', 700);
+      if (compact) {
+        art.paper(ctx, p.x, p.y, p.w, p.h, {
+          r: 10, step: 16, margin: false, tape: true, torn: false, shadow: 6, seed: 1.9
+        });
+        art.txt(ctx, 'ОБУЧЕНИЕ · ПЕРВАЯ СМЕНА', p.x + 16, p.y + 22, 12, '#7a3b2e', 800);
+        art.txt(ctx, (st.tut.idx + 1) + ' / ' + steps.length,
+          p.x + p.w - 16, p.y + 22, 12, '#9a6a1f', 800, 'right');
+        var tutLines = U.wrapLines(ctx, tx, p.w - 220, 15, 600).slice(0, 2);
+        tutLines.forEach(function (line, li) {
+          art.txt(ctx, line, p.x + 16, p.y + 46 + li * 19, 15, '#33404b', 600);
+        });
+        if (step.where) art.txt(ctx, step.where, p.x + 16, p.y + p.h - 12, 12, 'rgba(122,59,46,0.78)', 700);
+      } else {
+        art.paper(ctx, p.x, p.y, p.w, p.h, {
+          r: 12, step: 18, margin: false, tape: true, torn: false, shadow: 8, seed: 1.9
+        });
+        art.txt(ctx, 'ОБУЧЕНИЕ · ПЕРВАЯ СМЕНА', p.x + 18, p.y + 24, 11, '#7a3b2e', 800);
+        art.txt(ctx, (st.tut.idx + 1) + ' / ' + steps.length, p.x + p.w - 18, p.y + 24, 11, '#9a6a1f', 800, 'right');
+        wrap(ctx, tx, p.x + 18, p.y + 50, p.w - 36, 12.5, '#33404b', 600, 16);
+        if (step.where) art.txt(ctx, step.where, p.x + 18, p.y + p.h - 40, 11, 'rgba(122,59,46,0.78)', 700);
+      }
       var sk = tutSkipRect();
       var skh = U.hit(sk, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
-      art.txt(ctx, 'Пропустить обучение', sk.x + sk.w, sk.y + 16, 11 * ts, skh ? '#b8564a' : 'rgba(70,82,92,0.55)', 700, 'right');
+      art.txt(ctx, 'Пропустить обучение', sk.x + sk.w, sk.y + (compact ? 15 : 16), compact ? 12 : 11, skh ? '#b8564a' : 'rgba(70,82,92,0.55)', 700, 'right');
 
       var tr = tutTargetRect(step);
       if (tr) {
@@ -1242,7 +1259,8 @@
         ctx.stroke();
         ctx.restore();
         // стрелка-указатель
-        var ax = tr.x + tr.w / 2, ay = Math.max(104, tr.y - 28 - Math.sin(st.t * 4) * 5);
+        var arrowMin = compact ? p.y + p.h + 14 : 104;
+        var ax = tr.x + tr.w / 2, ay = Math.max(arrowMin, tr.y - 28 - Math.sin(st.t * 4) * 5);
         ctx.beginPath();
         ctx.moveTo(ax, ay + 18);
         ctx.lineTo(ax - 11, ay);

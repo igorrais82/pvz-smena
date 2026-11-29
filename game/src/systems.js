@@ -582,16 +582,27 @@
     var compact = !!art.compact;
     var n = this.choices.length;
     var gap = 8;
-    var h = compact ? 68 : 58;
-    var bottom = compact ? 654 : 686;
-    var x = compact ? 40 : 740;
-    var w = compact ? 1200 : 500;
-    var top = bottom - n * h - Math.max(0, n - 1) * gap;
-    if (compact && top < 252) {
-      h = Math.max(46, Math.floor((bottom - 252 - (n - 1) * gap) / Math.max(1, n)));
-      top = bottom - n * h - Math.max(0, n - 1) * gap;
-    }
     this.choiceRects = [];
+    /* На телефоне варианты — ряд крупных кнопок внизу, а не стопка
+       на пол-экрана: сцена и покупатель остаются видны. */
+    if (compact) {
+      var rowX = 28;
+      var rowW = 1224;
+      var ch = 60;
+      var rowY = 624;
+      var cw = n ? (rowW - gap * (n - 1)) / n : rowW;
+      for (var ci = 0; ci < n; ci++) {
+        this.choiceRects.push({
+          x: rowX + ci * (cw + gap), y: rowY, w: cw, h: ch
+        });
+      }
+      return;
+    }
+    var h = 58;
+    var bottom = 686;
+    var x = 740;
+    var w = 500;
+    var top = bottom - n * h - Math.max(0, n - 1) * gap;
     for (var i = 0; i < n; i++) {
       this.choiceRects.push({ x: x, y: top + i * (h + gap), w: w, h: h });
     }
@@ -609,8 +620,13 @@
 
     // Сцена остаётся видимой, а поверх неё лежит лист из тетради.
     if (compact) {
-      ctx.fillStyle = 'rgba(8,5,4,0.58)';
-      ctx.fillRect(0, 0, W, H);
+      // только нижняя половина: сверху остаются покупатель и сцена
+      var mbg = ctx.createLinearGradient(0, 280, 0, 720);
+      mbg.addColorStop(0, 'rgba(8,5,4,0)');
+      mbg.addColorStop(0.35, 'rgba(8,5,4,0.30)');
+      mbg.addColorStop(1, 'rgba(8,5,4,0.52)');
+      ctx.fillStyle = mbg;
+      ctx.fillRect(0, 280, W, 440);
     } else {
       var bg = ctx.createLinearGradient(0, 260, 0, 720);
       bg.addColorStop(0, 'rgba(8,5,4,0)');
@@ -620,22 +636,22 @@
     }
 
     var page = compact
-      ? { x: 24, y: 24, w: 1232, h: 656 }
+      ? { x: 16, y: 380, w: 1248, h: 324 }
       : { x: 44, y: 330, w: 668, h: 362 };
     art.paper(ctx, page.x, page.y, page.w, page.h, {
-      r: 8, step: compact ? 26 : 24,
-      marginX: compact ? 228 : 146,
+      r: 8, step: compact ? 24 : 24,
+      marginX: compact ? 118 : 146,
       tape: true, torn: true, seed: 3.1
     });
 
-    var pr = compact ? { x: 142, y: 156, r: 78 } : { x: 120, y: 608, r: 62 };
-    var nx0 = compact ? 260 : 196;
-    var nameY = compact ? 112 : 386;
-    var textTop = compact ? 176 : 418;
-    var textW = compact ? 920 : 466;
-    var textSize = compact ? 24 : 20;
-    var lineH = compact ? 34 : 27;
-    var maxLines = compact ? 3 : 7;
+    var pr = compact ? { x: 74, y: 448, r: 48 } : { x: 120, y: 608, r: 62 };
+    var nx0 = compact ? 146 : 196;
+    var nameY = compact ? 418 : 386;
+    var textTop = compact ? 444 : 418;
+    var textW = compact ? 1086 : 466;
+    var textSize = compact ? 19 : 20;
+    var lineH = compact ? 25 : 27;
+    var maxLines = compact ? 4 : 7;
 
     // Портрет — как фото, приклеенное к листу.
     ctx.save();
@@ -652,12 +668,12 @@
     ctx.fill();
     ctx.clip();
     if (this.person) {
-      var ph = compact ? 330 : 226;
+      var ph = compact ? 210 : 226;
       var pm = art.personMetrics(this.person, ph);
-      ctx.translate(pr.x, pr.y + 8 + pm.headCY);
+      ctx.translate(pr.x, pr.y + 6 + pm.headCY);
       art.drawPerson(ctx, this.person, 0, 0, ph, { noShadow: true, noBag: true, sway: this.tt * 1.2 });
     } else {
-      art.txt(ctx, this.icon || '☎', pr.x, pr.y + (compact ? 20 : 16), compact ? 64 : 44, '#7a3b2e', 700, 'center');
+      art.txt(ctx, this.icon || '☎', pr.x, pr.y + (compact ? 16 : 16), compact ? 48 : 44, '#7a3b2e', 700, 'center');
     }
     ctx.restore();
     // скотч над портретом
@@ -670,7 +686,7 @@
     ctx.restore();
 
     // Только имя: роль и настроение дублировали карточку покупателя.
-    art.txt(ctx, this.name, nx0, nameY, compact ? 27 : 20, '#7a3b2e', 800);
+    art.txt(ctx, this.name, nx0, nameY, compact ? 22 : 20, '#7a3b2e', 800);
 
     // Реплика с проявлением — тёмными чернилами на бумаге.
     var shown = this.text.slice(0, Math.floor(this.revealed));
@@ -686,7 +702,7 @@
     // Варианты — бумажные полоски из той же тетради.
     var n = this.choices.length;
     for (var i = 0; i < n; i++) {
-      var lsize = compact ? 20 : 17;
+      var lsize = compact ? 17 : 17;
       var r = this.choiceRects[i];
       var appear = U.clamp((this.tt - (0.12 + i * 0.06)) * 5, 0, 1);
       if (appear <= 0.01) continue;
@@ -704,10 +720,10 @@
       art.strokeRR(ctx, rx, r.y, r.w, r.h, 7,
         hover ? '#d97b2f' : 'rgba(120,95,70,0.36)', hover ? 2 : 1.2);
       // текст варианта: до двух строк, без подсказок и номеров
-      var labelW = r.w - 62;
+      var labelW = r.w - (compact ? 44 : 62);
       var labelLines = U.wrapLines(ctx, c.label, labelW, lsize, 700);
       if (labelLines.length > 2) {
-        lsize = compact ? 17 : 15;
+        lsize = compact ? 15 : 15;
         labelLines = U.wrapLines(ctx, c.label, labelW, lsize, 700);
         if (labelLines.length > 2) {
           labelLines = [art.fitTxt(ctx, c.label, labelW, lsize, 700, 10).text];
@@ -716,7 +732,7 @@
       var lh = lsize + (compact ? 4 : 3);
       var y0 = r.y + (r.h - labelLines.length * lh) / 2 + lsize * 0.82;
       labelLines.forEach(function (ln, li) {
-        art.txt(ctx, ln, rx + 42, y0 + li * lh, lsize, hover ? '#7a3b2e' : '#2f3a45', 700);
+        art.txt(ctx, ln, rx + (compact ? 22 : 42), y0 + li * lh, lsize, hover ? '#7a3b2e' : '#2f3a45', 700);
       });
       ctx.restore();
     }
