@@ -37,6 +37,29 @@
   ads.setAdFree = function (v) { adFree = !!v; };
   ads.adFree = function () { return adFree; };
 
+  /* Согласие на персонализированную рекламу. По умолчанию — НЕТ:
+     ролики показываются, но без профилирования. Игрок включает его сам,
+     и решение уходит в рекламный SDK до первого показа. */
+  ads.consent = function () {
+    var s = PVZ.state && PVZ.state.data && PVZ.state.data.settings;
+    return !!(s && s.adConsent);
+  };
+
+  ads.setConsent = function (v) {
+    var on = !!v;
+    if (PVZ.state && PVZ.state.data && PVZ.state.data.settings) {
+      PVZ.state.data.settings.adConsent = on;
+      PVZ.state.save();
+    }
+    var b = bridge();
+    if (b && typeof b.setAdConsent === 'function') {
+      try { b.setAdConsent(on ? 'true' : 'false'); } catch (e) { /* старый контейнер */ }
+    }
+  };
+
+  /* Передать сохранённое согласие в SDK при старте игры */
+  ads.applyConsent = function () { ads.setConsent(ads.consent()); };
+
   /* Есть ли нативный rewarded-формат. Без моста всегда false. */
   ads.available = function () {
     return bridgeBool('adsAvailable');

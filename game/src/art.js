@@ -74,9 +74,197 @@
   }
   art.strokeRR = strokeRR;
 
+  /* Лист из тетради в клетку: им заменяем обычные «окошки» интерфейса.
+     Лёгкая тень, бумажный градиент, клетка, красная поля и скотч. */
+  function drawPaperLocal(ctx, w, h, opts) {
+    opts = opts || {};
+    var dark = !!opts.dark;
+    var rad = opts.r == null ? 7 : opts.r;
+    var base = opts.bg || (dark ? '#252a30' : '#f7f0dd');
+    var step = opts.step || 24;
+    var seed = opts.seed || 0;
+    ctx.save();
+
+    // тень и сама бумага
+    ctx.save();
+    ctx.shadowColor = 'rgba(28,16,8,0.34)';
+    ctx.shadowBlur = opts.shadow == null ? 18 : opts.shadow;
+    ctx.shadowOffsetY = 6;
+    fillRR(ctx, 0, 0, w, h, rad, base);
+    ctx.restore();
+    var pg = ctx.createLinearGradient(0, 0, 0, h);
+    pg.addColorStop(0, dark ? '#31373e' : '#fdf8ea');
+    pg.addColorStop(0.52, base);
+    pg.addColorStop(1, dark ? '#1b1f24' : '#ece2cb');
+    fillRR(ctx, 0, 0, w, h, rad, pg);
+
+    ctx.save();
+    rr(ctx, 0, 0, w, h, rad);
+    ctx.clip();
+
+    // клетка
+    ctx.strokeStyle = opts.gridColor || (dark ? 'rgba(190,215,240,0.10)' : 'rgba(104,140,176,0.20)');
+    ctx.lineWidth = 1;
+    var gx0 = opts.gridX == null ? step : opts.gridX;
+    var gy0 = opts.gridY == null ? step : opts.gridY;
+    for (var gx = gx0; gx < w; gx += step) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, h);
+      ctx.stroke();
+    }
+    for (var gy = gy0; gy < h; gy += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(w, gy);
+      ctx.stroke();
+    }
+
+    // красная линия поля
+    if (opts.margin !== false) {
+      var mx = opts.marginX == null ? 46 : opts.marginX;
+      ctx.strokeStyle = dark ? 'rgba(225,130,110,0.22)' : 'rgba(190,92,80,0.42)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(mx, 0);
+      ctx.lineTo(mx, h);
+      ctx.stroke();
+    }
+
+    // лёгкие пятна бумаги — лист не выглядит пластиковым
+    if (opts.stains !== false) {
+      var st1 = ctx.createRadialGradient(w * 0.24, h * 0.18, 2, w * 0.24, h * 0.18, w * 0.5);
+      st1.addColorStop(0, dark ? 'rgba(0,0,0,0.12)' : 'rgba(205,178,120,0.07)');
+      st1.addColorStop(1, dark ? 'rgba(0,0,0,0)' : 'rgba(205,178,120,0)');
+      ctx.fillStyle = st1;
+      ctx.fillRect(0, 0, w, h);
+      var st2 = ctx.createRadialGradient(w * 0.82, h * 0.88, 4, w * 0.82, h * 0.88, w * 0.44);
+      st2.addColorStop(0, dark ? 'rgba(80,110,140,0.06)' : 'rgba(150,120,80,0.06)');
+      st2.addColorStop(1, dark ? 'rgba(80,110,140,0)' : 'rgba(150,120,80,0)');
+      ctx.fillStyle = st2;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // рваный верхний край: маленькие бумажные зубчики
+    ctx.restore();
+
+    if (opts.torn) {
+      for (var tx = 0; tx < w; tx += 16) {
+        var th = 2 + U.hash(tx * 0.7 + seed) * 4;
+        ctx.beginPath();
+        ctx.moveTo(tx, 0);
+        ctx.lineTo(tx + 8, -th);
+        ctx.lineTo(tx + 16, 0);
+        ctx.closePath();
+        ctx.fillStyle = base;
+        ctx.fill();
+      }
+    }
+
+    strokeRR(ctx, 0, 0, w, h, rad, opts.border || (dark ? 'rgba(220,200,160,0.22)' : 'rgba(120,95,70,0.34)'), opts.borderW || 1.2);
+
+    // скотч на углах
+    if (opts.tape) {
+      var tapeCol = dark ? 'rgba(210,195,150,0.20)' : 'rgba(245,231,188,0.9)';
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = tapeCol;
+      ctx.translate(10, 4);
+      ctx.rotate(-0.48);
+      ctx.fillRect(-4, -12, 74, 22);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = 0.62;
+      ctx.fillStyle = tapeCol;
+      ctx.translate(w - 78, 6);
+      ctx.rotate(0.42);
+      ctx.fillRect(0, -10, 68, 20);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  /* Кэш бумажных листов: сетка и градиенты рисуются один раз, потом
+     просто копируются. Это сильно разгружает слабые Android-устройства. */
+  var PAPER_PAD = 34;
+  var paperSmall = {};
+  var paperSmallN = 0;
+  var paperLarge = null;
+  var paperLargeKey = '';
+
+  function paperKey(w, h, opts) {
+    return [
+      Math.round(w), Math.round(h), opts.dark ? 1 : 0, opts.bg || '',
+      opts.r == null ? '' : opts.r, opts.step || '', opts.margin ? 1 : 0,
+      opts.marginX == null ? '' : opts.marginX, opts.torn ? 1 : 0,
+      opts.tape ? 1 : 0, opts.seed || 0, opts.shadow == null ? '' : opts.shadow,
+      opts.border || '', opts.borderW || '', opts.gridColor || '',
+      opts.gridX == null ? '' : opts.gridX, opts.gridY == null ? '' : opts.gridY,
+      opts.stains === false ? 0 : 1
+    ].join('|');
+  }
+
+  function paperBuild(w, h, opts) {
+    try {
+      var cv = document.createElement('canvas');
+      cv.width = Math.ceil(w + PAPER_PAD * 2);
+      cv.height = Math.ceil(h + PAPER_PAD * 2);
+      var c2 = cv.getContext('2d');
+      if (!c2) return null;
+      c2.translate(PAPER_PAD, PAPER_PAD);
+      drawPaperLocal(c2, w, h, opts);
+      return cv;
+    } catch (e) { return null; }
+  }
+
+  function paper(ctx, x, y, w, h, opts) {
+    opts = opts || {};
+    var rot = opts.rot || 0;
+    var canCache = !rot && typeof document !== 'undefined' && ctx && ctx.canvas;
+    if (!canCache) {
+      ctx.save();
+      ctx.translate(x + w / 2, y + h / 2);
+      if (rot) ctx.rotate(rot);
+      ctx.translate(-w / 2, -h / 2);
+      drawPaperLocal(ctx, w, h, opts);
+      ctx.restore();
+      return;
+    }
+    var key = paperKey(w, h, opts);
+    var area = w * h;
+    var img = null;
+    if (area > 400000) {
+      if (paperLargeKey !== key) {
+        paperLarge = paperBuild(w, h, opts);
+        paperLargeKey = key;
+      }
+      img = paperLarge;
+    } else {
+      img = paperSmall[key];
+      if (!img) {
+        img = paperBuild(w, h, opts);
+        if (img) {
+          paperSmall[key] = img;
+          paperSmallN++;
+          if (paperSmallN > 40) { paperSmall = {}; paperSmallN = 0; }
+        }
+      }
+    }
+    if (img) {
+      ctx.drawImage(img, x - PAPER_PAD, y - PAPER_PAD);
+    } else {
+      ctx.save();
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.translate(-w / 2, -h / 2);
+      drawPaperLocal(ctx, w, h, opts);
+      ctx.restore();
+    }
+  }
+  art.paper = paper;
+
   /* Масштаб текста: на телефоне 11–13 px логических превращаются в нечитаемые
      6–8 px, поэтому на маленьких экранах весь текст рисуется чуть крупнее. */
   art.textScale = 1;
+  art.lowPower = false;
   art.setTextScale = function (v) {
     art.textScale = Math.max(0.85, Math.min(1.6, v || 1));
   };
@@ -195,6 +383,21 @@
   function button(ctx, r, label, opts) {
     opts = opts || {};
     var hover = opts.hover, disabled = opts.disabled;
+    if (opts.paper) {
+      var prad = opts.r == null ? 10 : opts.r;
+      paper(ctx, r.x, r.y, r.w, r.h, {
+        bg: disabled ? '#e8e0cf' : hover ? '#fff8e4' : (opts.paperBg || '#f6efdc'),
+        r: prad, step: opts.paperStep || 22, margin: false, torn: false, tape: false,
+        shadow: hover && !disabled ? 16 : 9, seed: r.x * 0.01 + r.y
+      });
+      strokeRR(ctx, r.x, r.y, r.w, r.h, prad,
+        disabled ? 'rgba(120,105,85,0.3)' : hover ? '#d97b2f' : 'rgba(120,95,70,0.42)',
+        hover && !disabled ? 2 : 1.3);
+      var psize = opts.size || 20;
+      txt(ctx, label, r.x + r.w / 2, r.y + r.h / 2 + psize * 0.34, psize,
+        disabled ? 'rgba(70,60,50,0.4)' : hover ? '#7a3b2e' : '#2f3a45', opts.weight || 700, 'center');
+      return;
+    }
     var bg = disabled ? 'rgba(60,50,44,0.55)' : hover ? (opts.hoverBg || P.accent) : (opts.bg || 'rgba(48,36,30,0.94)');
     var fg = disabled ? 'rgba(240,230,220,0.4)' : hover ? (opts.hoverFg || '#2a1a10') : (opts.fg || '#f7ead8');
     ctx.save();
@@ -218,10 +421,10 @@
   art.bar = bar;
 
   var STAR = '';
-  function stars(ctx, x, y, rating, size) {
+  function stars(ctx, x, y, rating, size, emptyCol) {
     for (var i = 0; i < 5; i++) {
       var fill = U.clamp(rating - i, 0, 1);
-      drawStar(ctx, x + i * (size + 3), y, size, 'rgba(255,255,255,0.16)');
+      drawStar(ctx, x + i * (size + 3), y, size, emptyCol || 'rgba(255,255,255,0.16)');
       if (fill > 0) {
         ctx.save();
         ctx.beginPath();
@@ -403,15 +606,20 @@
   }
   art.personMetrics = personMetrics;
 
-  // Крупная «яйцевидная» голова: шире в щеках, округлый подбородок
-  function headPath(ctx, headCY, R) {
-    ctx.beginPath();
+  // Крупная «яйцевидная» голова: шире в щеках, округлый подбородок.
+  // headSub добавляет контур головы к уже начатому пути (нужно для капюшонов).
+  function headSub(ctx, headCY, R) {
     ctx.moveTo(-R * 0.99, headCY - R * 0.32);
     ctx.bezierCurveTo(-R * 1.0, headCY - R * 1.05, -R * 0.54, headCY - R * 1.16, 0, headCY - R * 1.16);
     ctx.bezierCurveTo(R * 0.54, headCY - R * 1.16, R * 1.0, headCY - R * 1.05, R * 0.99, headCY - R * 0.32);
     ctx.bezierCurveTo(R * 1.0, headCY + R * 0.28, R * 0.72, headCY + R * 0.96, 0, headCY + R * 1.0);
     ctx.bezierCurveTo(-R * 0.72, headCY + R * 0.96, -R * 1.0, headCY + R * 0.28, -R * 0.99, headCY - R * 0.32);
     ctx.closePath();
+  }
+
+  function headPath(ctx, headCY, R) {
+    ctx.beginPath();
+    headSub(ctx, headCY, R);
   }
 
   /* Лицо: крупные глаза с жирной обводкой и бликом, толстые брови,
@@ -888,7 +1096,7 @@
 
   function drawHat(ctx, p, headCY, R, lw) {
     if (!p.hat) return;
-    var hatCol = p.hat === 'cap' ? '#3f6f9a' : '#b0563f';
+    var hatCol = p.hatColor || (p.hat === 'cap' ? '#3f6f9a' : '#b0563f');
     if (p.hat === 'fedora') {
       // шляпа гангстера: широкие поля, примятая тулья, лента
       var fc = p.hatColor || '#8e2440';
@@ -1042,6 +1250,230 @@
     ctx.stroke();
   }
 
+  /* ======================================================================
+     ОСОБЫЕ ГОСТИ (пасхалки)
+     Собственные образы, а не копии известных персонажей: у каждого одна
+     примета и свой силуэт — капюшон с респиратором, капюшон с полумаской,
+     иглы, усы и кепка курьера. Включается полем p.guest:
+
+       'respirator' — тёмный капюшон + маска с двумя фильтрами;
+       'watch'      — островерхий капюшон + полумаска с прорезями;
+       'quills'     — синие иглы вокруг головы;
+       'courier'    — пышные усы под кепкой.
+
+     Детали рисуются поверх лица, но не поверх глаз там, где это важно:
+     респиратор закрывает нос и рот, полумаска — только полосу глаз.
+     ====================================================================== */
+  function rrSub(ctx, x, y, w, h, r) {
+    // как rr, но добавляет контур к уже начатому пути (нужно для прорезей)
+    r = Math.min(r == null ? 8 : r, Math.abs(w) / 2, Math.abs(h) / 2);
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  /* Капюшон: кольцо «внешний контур минус голова», поэтому лицо остаётся
+     открытым, а волосы и уши скрываются. trim — кант по краю у лица. */
+  function guestHood(ctx, cy, R, lw, opts) {
+    var flare = opts.flare == null ? 1.26 : opts.flare;
+    var tip = opts.tip || 0;
+    function outer() {
+      ctx.moveTo(-R * flare, cy - R * 0.18);
+      ctx.bezierCurveTo(-R * (flare + 0.02), cy - R * 1.26, -R * 0.68, cy - R * 1.42, 0, cy - R * (1.44 + tip));
+      ctx.bezierCurveTo(R * 0.68, cy - R * 1.42, R * (flare + 0.02), cy - R * 1.26, R * flare, cy - R * 0.18);
+      ctx.bezierCurveTo(R * (flare + 0.02), cy + R * 0.5, R * 1.04, cy + R * 1.0, R * 0.9, cy + R * 1.14);
+      ctx.quadraticCurveTo(0, cy + R * 1.36, -R * 0.9, cy + R * 1.14);
+      ctx.bezierCurveTo(-R * 1.04, cy + R * 1.0, -R * (flare + 0.02), cy + R * 0.5, -R * flare, cy - R * 0.18);
+      ctx.closePath();
+    }
+    ctx.save();
+    ctx.beginPath();
+    outer();
+    headSub(ctx, cy, R * 0.985);
+    ctx.clip('evenodd');
+    ctx.beginPath();
+    outer();
+    ctx.fillStyle = opts.fill;
+    ctx.fill();
+    // объём: тень по внутреннему краю и по низу капюшона
+    ctx.beginPath();
+    headSub(ctx, cy, R * 1.02);
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = R * 0.22;
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    outer();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = lw;
+    ctx.stroke();
+    // тень от капюшона на лице
+    ctx.save();
+    ctx.beginPath();
+    headSub(ctx, cy, R * 0.985);
+    ctx.clip();
+    ctx.beginPath();
+    headSub(ctx, cy, R * 0.88);
+    ctx.strokeStyle = 'rgba(22,16,26,0.26)';
+    ctx.lineWidth = R * 0.34;
+    ctx.stroke();
+    ctx.restore();
+    // кант у лица
+    if (opts.trim) {
+      ctx.beginPath();
+      headSub(ctx, cy, R * 0.985);
+      ctx.strokeStyle = opts.trim;
+      ctx.lineWidth = Math.max(1.6, R * 0.07);
+      ctx.stroke();
+    }
+  }
+
+  /* Маска-респиратор: закрывает нос и рот, по бокам два круглых фильтра. */
+  function guestRespirator(ctx, cy, R, lw, fill) {
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.62, cy + R * 0.24);
+    ctx.quadraticCurveTo(0, cy + R * 0.12, R * 0.62, cy + R * 0.24);
+    ctx.quadraticCurveTo(R * 0.84, cy + R * 0.58, R * 0.52, cy + R * 0.9);
+    ctx.quadraticCurveTo(0, cy + R * 1.06, -R * 0.52, cy + R * 0.9);
+    ctx.quadraticCurveTo(-R * 0.84, cy + R * 0.58, -R * 0.62, cy + R * 0.24);
+    ctx.closePath();
+    ctx.fillStyle = fill || '#3b3644';
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = lw;
+    ctx.stroke();
+    // фильтры
+    [-1, 1].forEach(function (s) {
+      ctx.beginPath();
+      ctx.arc(s * R * 0.72, cy + R * 0.46, R * 0.21, 0, Math.PI * 2);
+      ctx.fillStyle = '#8a6f4a';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = lw * 0.85;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(s * R * 0.72, cy + R * 0.46, R * 0.09, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(28,22,16,0.6)';
+      ctx.fill();
+    });
+    // решётка на выдохе
+    ctx.strokeStyle = 'rgba(14,10,18,0.45)';
+    ctx.lineWidth = Math.max(1.4, R * 0.05);
+    for (var i = 0; i < 3; i++) {
+      var yy = cy + R * (0.52 + i * 0.12);
+      ctx.beginPath();
+      ctx.moveTo(-R * 0.3, yy);
+      ctx.lineTo(R * 0.3, yy);
+      ctx.stroke();
+    }
+    // блик по верхнему краю
+    ctx.strokeStyle = 'rgba(255,248,232,0.22)';
+    ctx.lineWidth = Math.max(1.4, R * 0.05);
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.42, cy + R * 0.3);
+    ctx.quadraticCurveTo(0, cy + R * 0.21, R * 0.42, cy + R * 0.3);
+    ctx.stroke();
+  }
+
+  /* Полумаска: полоса через глаза с двумя прорезями. */
+  function guestDomino(ctx, cy, R, lw, fill) {
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.97, cy - R * 0.18);
+    ctx.lineTo(-R * 0.78, cy - R * 0.32);
+    ctx.quadraticCurveTo(0, cy - R * 0.06, R * 0.78, cy - R * 0.32);
+    ctx.lineTo(R * 0.97, cy - R * 0.18);
+    ctx.quadraticCurveTo(R * 0.88, cy + R * 0.3, R * 0.5, cy + R * 0.3);
+    ctx.quadraticCurveTo(0, cy + R * 0.44, -R * 0.5, cy + R * 0.3);
+    ctx.quadraticCurveTo(-R * 0.88, cy + R * 0.3, -R * 0.97, cy - R * 0.18);
+    ctx.closePath();
+    // прорези для глаз
+    [-1, 1].forEach(function (s) {
+      rrSub(ctx, s * R * 0.375 - R * 0.21, cy - R * 0.06, R * 0.42, R * 0.24, R * 0.1);
+    });
+    ctx.fillStyle = fill || '#12161f';
+    ctx.fill('evenodd');
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = lw;
+    ctx.stroke();
+    // кант по нижнему краю
+    ctx.strokeStyle = 'rgba(201,162,39,0.75)';
+    ctx.lineWidth = Math.max(1.2, R * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.9, cy + R * 0.1);
+    ctx.quadraticCurveTo(0, cy + R * 0.42, R * 0.9, cy + R * 0.1);
+    ctx.stroke();
+  }
+
+  /* Пышные усы — примета курьера. */
+  function guestMustache(ctx, cy, R, lw, col) {
+    [-1, 1].forEach(function (s) {
+      ctx.beginPath();
+      ctx.moveTo(0, cy + R * 0.38);
+      ctx.quadraticCurveTo(s * R * 0.36, cy + R * 0.3, s * R * 0.56, cy + R * 0.48);
+      ctx.quadraticCurveTo(s * R * 0.34, cy + R * 0.6, 0, cy + R * 0.5);
+      ctx.closePath();
+      ctx.fillStyle = col || '#3a2318';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(28,17,11,0.5)';
+      ctx.lineWidth = Math.max(1.2, R * 0.04);
+      ctx.stroke();
+    });
+  }
+
+  /* Иглы вокруг головы — «быстрый ёж», свои: гребень колючих волос.
+     Вершины разной высоты, впадины высоко (у самой макушки), поэтому
+     это читается как причёска, а не как корона: обычные волосы под
+     гребнем остаются видны, а линия заливки не перечёркивает голову. */
+  function guestQuills(ctx, cy, R, lw, col) {
+    var base = col || '#2f7f8f';
+    // зигзаг слева направо: впадина, вершина, впадина…
+    var zig = [
+      [-0.98, -0.62],
+      [-0.78, -1.24], [-0.6, -1.56],
+      [-0.4, -1.02], [-0.2, -1.82],
+      [0.02, -1.08], [0.2, -1.66],
+      [0.42, -1.0], [0.58, -1.44],
+      [0.78, -1.12], [0.98, -0.58]
+    ];
+    function zigPath() {
+      ctx.moveTo(zig[0][0] * R, cy + zig[0][1] * R);
+      for (var i = 1; i < zig.length; i++) ctx.lineTo(zig[i][0] * R, cy + zig[i][1] * R);
+    }
+    ctx.beginPath();
+    zigPath();
+    ctx.quadraticCurveTo(R * 0.5, cy - R * 0.74, 0, cy - R * 0.86);
+    ctx.quadraticCurveTo(-R * 0.5, cy - R * 0.74, zig[0][0] * R, cy + zig[0][1] * R);
+    ctx.closePath();
+    ctx.fillStyle = base;
+    ctx.fill();
+    ctx.beginPath();
+    zigPath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = lw;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+
+  function drawGuestLook(ctx, p, cy, R, lw) {
+    var g = p.guest;
+    if (!g) return;
+    if (g === 'respirator') {
+      guestHood(ctx, cy, R, lw, { fill: '#241f2b', trim: 'rgba(107,47,58,0.9)', tip: 0.06 });
+      guestRespirator(ctx, cy, R, lw, '#3b3644');
+    } else if (g === 'watch') {
+      guestHood(ctx, cy, R, lw, { fill: '#1c2434', trim: 'rgba(201,162,39,0.8)', tip: 0.36 });
+      guestDomino(ctx, cy, R, lw, '#12161f');
+    } else if (g === 'courier') {
+      guestMustache(ctx, cy, R, lw, p.hair);
+    } else if (g === 'quills') {
+      guestQuills(ctx, cy, R, lw, p.quills);
+    }
+  }
+  art.drawGuestLook = drawGuestLook;
+
   /**
    * Человек в фас, ноги на groundY.
    * h — полный рост в пикселях.
@@ -1075,8 +1507,12 @@
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    // тень
+    // тень: мягкая полутень + плотное пятно под стопами
     if (!opts.noShadow) {
+      ctx.beginPath();
+      ctx.ellipse(x, gy - h * 0.004, h * 0.158, h * 0.034, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(55,35,22,0.06)';
+      ctx.fill();
       ctx.beginPath();
       ctx.ellipse(x, gy - h * 0.006, h * 0.125, h * 0.026, 0, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(55,35,22,0.17)';
@@ -1326,6 +1762,15 @@
     ctx.clip();
     ctx.fillStyle = 'rgba(32,20,12,0.14)';
     ctx.fillRect(h * 0.045, shoulder - h * 0.05, h * 0.4, hip - shoulder + h * 0.1);
+    // мягкий свет слева: фигура не сливается с тёплым фоном зала
+    if (!art.lowPower) {
+      var bodyLight = ctx.createLinearGradient(-sw, shoulder, sw, hip);
+      bodyLight.addColorStop(0, 'rgba(255,240,210,0.10)');
+      bodyLight.addColorStop(0.42, 'rgba(255,240,210,0)');
+      bodyLight.addColorStop(1, 'rgba(24,14,8,0.07)');
+      ctx.fillStyle = bodyLight;
+      ctx.fillRect(-h * 0.2, shoulder - h * 0.06, h * 0.4, hip - shoulder + h * 0.12);
+    }
     if (p.pattern === 'stripe') {
       ctx.fillStyle = 'rgba(255,248,232,0.5)';
       ctx.fillRect(-h * 0.16, chest + h * 0.005, h * 0.32, h * 0.032);
@@ -1494,6 +1939,14 @@
     ctx.fill();
     ctx.save();
     ctx.clip();
+    // мягкий верхний свет на голове — объём без «шва» на лице
+    if (!art.lowPower) {
+      var headLight = ctx.createRadialGradient(-headR * 0.34, headCY - headR * 0.42, headR * 0.1, -headR * 0.08, headCY - headR * 0.12, headR * 1.24);
+      headLight.addColorStop(0, 'rgba(255,246,228,0.14)');
+      headLight.addColorStop(0.68, 'rgba(255,246,228,0)');
+      ctx.fillStyle = headLight;
+      ctx.fillRect(-headR * 1.2, headCY - headR * 1.2, headR * 2.4, headR * 2.4);
+    }
     // мягкая тень только под подбородком: лицо остаётся плоским, без шва на щеке
     ctx.fillStyle = 'rgba(96,54,32,0.1)';
     ctx.beginPath();
@@ -1510,6 +1963,7 @@
     hairFront(ctx, p, headCY, headR, lw);
     drawHat(ctx, p, headCY, headR, lw);
     drawGlasses(ctx, p, headCY, headR, lw);
+    drawGuestLook(ctx, p, headCY, headR, lw);
 
     // сумка через плечо
     if (p.bag === 'bag' && !opts.noBag) {
@@ -1537,11 +1991,18 @@
   art.drawPerson = drawPerson;
 
   /* ---------------- посылки ---------------- */
-  var parcelPalette = ['#c9a26a', '#d8b77f', '#b98f57', '#e3d3b6', '#9fb3bd', '#c98f7a'];
+  var parcelPalettes = {
+    standard: ['#c9a26a', '#d8b77f', '#b98f57', '#e3d3b6', '#9fb3bd', '#c98f7a'],
+    pastel: ['#8fb8a8', '#b8a8d0', '#d0b8a8', '#a8c8d8', '#c8d8a8', '#d8a8b8'],
+    mint: ['#8fb8a8', '#a8d0c0', '#c0e0d8', '#7fa8a0', '#b8d8d0', '#98c8b8'],
+    gold: ['#d9b24a', '#e0c063', '#c9a227', '#f0d080', '#b8902a', '#ffe0a0']
+  };
 
   function drawParcel(ctx, x, y, w, h, opts) {
     opts = opts || {};
-    var col = opts.color || parcelPalette[(opts.seed || 0) % parcelPalette.length];
+    var skinId = (PVZ.state && PVZ.state.skinChoice) ? PVZ.state.skinChoice('items') : 'standard';
+    var pal = parcelPalettes[skinId] || parcelPalettes.standard;
+    var col = opts.color || pal[(opts.seed || 0) % pal.length];
     ctx.save();
     ctx.translate(x + w / 2, y + h / 2);
     if (opts.rot) ctx.rotate(opts.rot);
@@ -1593,7 +2054,15 @@
     if (/шапк|кепк|шляп|панам/.test(n)) return 'hat';
     if (/рюкзак/.test(n)) return 'backpack';
     if (/сумк|чемодан|портфель/.test(n)) return 'bag';
-    if (/наушник|колонк|гарнитур/.test(n)) return 'headphones';
+    if (/наушник|гарнитур/.test(n)) return 'headphones';
+    if (/колонк/.test(n)) return 'speaker';
+    if (/смартфон|телефон/.test(n)) return 'phone';
+    if (/фотоаппарат|камер/.test(n)) return 'camera';
+    if (/настольная игра|настолк/.test(n)) return 'boardgame';
+    if (/зонт/.test(n)) return 'umbrella';
+    if (/робот-пылесос|робот пылесос/.test(n)) return 'robotvac';
+    if (/кофемолк/.test(n)) return 'grinder';
+    if (/кресло-мешок|мешок/.test(n)) return 'beanbag';
     if (/чайник/.test(n)) return 'kettle';
     if (/термос/.test(n)) return 'thermos';
     if (/кружк|чашк|стакан/.test(n)) return 'mug';
@@ -1994,6 +2463,129 @@
         fillRR(ctx, 34, 78, 32, 6, 3);
         break;
       }
+      case 'phone': {
+        ctx.fillStyle = '#20262c';
+        fillRR(ctx, 30, 10, 40, 80, 12);
+        ctx.fillStyle = '#3f7fae';
+        fillRR(ctx, 35, 16, 30, 62, 5);
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        fillRR(ctx, 38, 20, 6, 48, 3);
+        ctx.fillStyle = '#0f1317';
+        fillRR(ctx, 45, 12, 10, 3, 2);
+        ctx.beginPath(); ctx.arc(50, 84, 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#111';
+        ctx.beginPath(); ctx.arc(63, 19, 2.2, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'camera': {
+        ctx.fillStyle = '#30363c';
+        fillRR(ctx, 17, 34, 66, 42, 10);
+        ctx.fillStyle = '#242a30';
+        fillRR(ctx, 30, 24, 26, 14, 5);
+        ctx.fillStyle = '#c9a227';
+        fillRR(ctx, 64, 40, 8, 6, 2);
+        ctx.fillStyle = '#1b2025';
+        ctx.beginPath(); ctx.arc(48, 55, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#5f7a8a';
+        ctx.beginPath(); ctx.arc(48, 55, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#9fd6e6';
+        ctx.beginPath(); ctx.arc(43, 50, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e4572e';
+        ctx.beginPath(); ctx.arc(74, 44, 3, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'speaker': {
+        ctx.fillStyle = '#35424a';
+        fillRR(ctx, 34, 24, 32, 62, 14);
+        ctx.fillStyle = '#263038';
+        fillRR(ctx, 38, 30, 24, 48, 10);
+        ctx.strokeStyle = 'rgba(190,220,235,0.22)';
+        ctx.lineWidth = 1.4;
+        for (var sp = 0; sp < 5; sp++) {
+          ctx.beginPath();
+          ctx.moveTo(40, 36 + sp * 8);
+          ctx.lineTo(60, 36 + sp * 8);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = '#8fd0c0'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(50, 30, 9, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+        break;
+      }
+      case 'boardgame': {
+        ctx.fillStyle = '#c05a4a';
+        fillRR(ctx, 16, 28, 68, 54, 7);
+        ctx.fillStyle = '#e07a62';
+        fillRR(ctx, 16, 24, 68, 16, 6);
+        ctx.fillStyle = '#f5ead4';
+        fillRR(ctx, 24, 46, 52, 26, 4);
+        ctx.fillStyle = '#5aa877';
+        fillRR(ctx, 30, 52, 10, 10, 2);
+        ctx.fillStyle = '#e0b43a';
+        fillRR(ctx, 45, 52, 10, 10, 2);
+        ctx.fillStyle = '#3f7fae';
+        fillRR(ctx, 60, 52, 10, 10, 2);
+        ctx.fillStyle = '#3a2a21';
+        ctx.beginPath(); ctx.arc(68, 36, 3, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'umbrella': {
+        ctx.fillStyle = '#3f7fae';
+        ctx.beginPath(); ctx.arc(50, 46, 34, Math.PI, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#e4572e';
+        ctx.beginPath(); ctx.moveTo(50, 12); ctx.lineTo(62, 46); ctx.lineTo(50, 46); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(50, 12); ctx.lineTo(38, 46); ctx.lineTo(26, 46); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#6b4526'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(50, 46); ctx.lineTo(50, 84); ctx.quadraticCurveTo(50, 92, 40, 90); ctx.stroke();
+        ctx.fillStyle = '#c9a26a';
+        ctx.beginPath(); ctx.arc(50, 10, 3, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'robotvac': {
+        ctx.fillStyle = '#30363c';
+        ctx.beginPath(); ctx.ellipse(50, 64, 34, 16, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#4a555e';
+        ctx.beginPath(); ctx.ellipse(50, 58, 34, 16, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c9d3d8';
+        ctx.beginPath(); ctx.ellipse(50, 57, 25, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#8fd0c0';
+        ctx.beginPath(); ctx.arc(50, 56, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e4572e';
+        ctx.beginPath(); ctx.arc(73, 62, 3, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'grinder': {
+        ctx.fillStyle = '#3c444c';
+        fillRR(ctx, 28, 62, 44, 22, 6);
+        ctx.fillStyle = '#8a5a34';
+        fillRR(ctx, 34, 28, 32, 34, 8);
+        ctx.fillStyle = '#c9a26a';
+        ctx.beginPath(); ctx.ellipse(50, 28, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(50, 22); ctx.lineTo(78, 14); ctx.stroke();
+        ctx.fillStyle = '#2b3137';
+        fillRR(ctx, 36, 70, 28, 8, 3);
+        ctx.fillStyle = '#7fb4c2';
+        ctx.beginPath(); ctx.arc(50, 66, 3, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'beanbag': {
+        ctx.fillStyle = '#6a7fa8';
+        ctx.beginPath();
+        ctx.moveTo(22, 80);
+        ctx.quadraticCurveTo(10, 52, 34, 42);
+        ctx.quadraticCurveTo(50, 32, 66, 42);
+        ctx.quadraticCurveTo(90, 52, 78, 80);
+        ctx.quadraticCurveTo(50, 92, 22, 80);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(35,45,70,0.35)'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(34, 46); ctx.quadraticCurveTo(50, 64, 66, 46);
+        ctx.moveTo(50, 38); ctx.lineTo(50, 84);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.beginPath(); ctx.ellipse(38, 54, 9, 5, -0.5, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
       default: {
         // обобщённая коробка с логотипом — для редких товаров
         ctx.fillStyle = '#c9a26a';
@@ -2010,6 +2602,66 @@
         break;
       }
     }
+  }
+
+  var itemSpriteCache = {};
+  function itemSpriteCanvas(key) {
+    if (typeof document === 'undefined') return null;
+    var skinId = (PVZ.state && PVZ.state.skinChoice) ? PVZ.state.skinChoice('items') : 'standard';
+    var cacheKey = key + '|' + skinId;
+    if (itemSpriteCache[cacheKey]) return itemSpriteCache[cacheKey];
+    try {
+      var base = document.createElement('canvas');
+      base.width = 128;
+      base.height = 128;
+      var b = base.getContext('2d');
+      if (!b) return null;
+      b.translate(14, 14);
+      drawItemSprite(b, key);
+
+      var out = document.createElement('canvas');
+      out.width = 128;
+      out.height = 128;
+      var o = out.getContext('2d');
+      o.drawImage(base, 0, 0);
+      o.globalCompositeOperation = 'source-in';
+      o.fillStyle = 'rgba(46,30,18,0.62)';
+      o.fillRect(0, 0, 128, 128);
+
+      var fin = document.createElement('canvas');
+      fin.width = 128;
+      fin.height = 128;
+      var f = fin.getContext('2d');
+      [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, 1]].forEach(function (d) {
+        f.drawImage(out, d[0], d[1]);
+      });
+      f.drawImage(base, 0, 0);
+      // мягкий объём: свет сверху и тень снизу
+      f.globalCompositeOperation = 'source-atop';
+      var vg = f.createLinearGradient(0, 14, 0, 114);
+      vg.addColorStop(0, 'rgba(255,255,255,0.20)');
+      vg.addColorStop(0.45, 'rgba(255,255,255,0)');
+      vg.addColorStop(1, 'rgba(35,20,10,0.14)');
+      f.fillStyle = vg;
+      f.fillRect(0, 0, 128, 128);
+      var itemTints = {
+        pastel: ['143,208,192', '201,162,39'],
+        mint: ['110,200,180', '220,240,225'],
+        gold: ['230,190,70', '255,225,140']
+      };
+      var tint = itemTints[skinId];
+      if (tint) {
+        var skg = f.createLinearGradient(0, 14, 0, 114);
+        skg.addColorStop(0, 'rgba(' + tint[0] + ',0.20)');
+        skg.addColorStop(0.55, 'rgba(255,255,255,0)');
+        skg.addColorStop(1, 'rgba(' + tint[1] + ',0.14)');
+        f.fillStyle = skg;
+        f.fillRect(0, 0, 128, 128);
+      }
+      f.globalCompositeOperation = 'source-over';
+      itemSpriteCache[cacheKey] = fin;
+      return fin;
+    } catch (e) { return null; }
   }
 
   function drawCatalogItem(ctx, name, kind, x, y, w, h, opts) {
@@ -2036,7 +2688,9 @@
     ctx.translate(cx, cy);
     ctx.scale(s, s);
     ctx.translate(-50, -50);
-    drawItemSprite(ctx, key);
+    var spr = itemSpriteCanvas(key);
+    if (spr) ctx.drawImage(spr, -14, -14, 128, 128);
+    else drawItemSprite(ctx, key);
     ctx.restore();
     if (opts.label) {
       txt(ctx, opts.label, cx, y + h + 18, 13, 'rgba(255,240,220,0.9)', 700, 'center');
@@ -2278,10 +2932,27 @@
     ctx.fillStyle = env.night ? '#101a14' : '#5a7f5f';
     ctx.fillRect(e.x + 34, e.y + 262, 5, 26);
     ctx.restore();
-    // прохожие-силуэты
+    // редкий прохожий за стеклом: не толпа, а случайный силуэт в куртке
     if (env.passerby != null) {
-      var pxp = e.x + 20 + ((t * 18 + env.passerby * 60) % (e.w - 40));
-      drawPerson(ctx, { skin: 2, hair: '#2a2119', style: 'short', shirt: '#39465a', pants: '#2c3542', expr: 'neutral' }, pxp, e.y + e.h - 10, 70, { silhouette: env.night ? 'rgba(12,18,26,0.85)' : 'rgba(40,55,60,0.6)', noShadow: true });
+      var pseed = (env.passerby || 1) * 7.3;
+      var pcycle = 15;
+      var pwalk = 4.6;
+      var pnow = Math.floor((t + pseed) / pcycle);
+      var pt = (t + pseed) % pcycle;
+      var pchance = U.hash(pnow * 12.9898 + pseed) < 0.18;
+      if (pchance && pt < pwalk) {
+        var pk = U.clamp(pt / pwalk, 0, 1);
+        var pxp = e.x - 16 + (e.w + 32) * pk;
+        var plook = {
+          skin: 1, hair: '#3b2a20', style: 'short', shirt: '#5a6a7a',
+          pants: '#3a4450', coat: '#4a5a6a', hat: 'beanie',
+          scarf: '#a34a3a', expr: 'neutral'
+        };
+        drawPerson(ctx, plook, pxp, e.y + e.h - 8, 64, {
+          noShadow: true, walk: pt * 5.5, alpha: env.night ? 0.72 : 0.84,
+          silhouette: env.night ? 'rgba(22,30,42,0.82)' : null
+        });
+      }
     }
     // стекло блики
     ctx.save();
@@ -2366,6 +3037,16 @@
     crowd.slice().sort(function (a, b) { return a.h - b.h; }).forEach(function (p) {
       // lift приподнимает фигуру над полом: у стойки стопы всё равно скрыты прилавком
       var gy = p.gy - p.h * (p.lift || 0);
+      // мягкий «софит» на текущем покупателе: глаза сами находят собеседника
+      if (p.focus && !art.lowPower) {
+        var fcy = gy - p.h * 0.54;
+        var fg2 = ctx.createRadialGradient(p.x, fcy, p.h * 0.06, p.x, fcy, p.h * 0.52);
+        fg2.addColorStop(0, 'rgba(255,238,205,0.13)');
+        fg2.addColorStop(0.55, 'rgba(255,238,205,0.05)');
+        fg2.addColorStop(1, 'rgba(255,238,205,0)');
+        ctx.fillStyle = fg2;
+        ctx.fillRect(p.x - p.h * 0.58, fcy - p.h * 0.58, p.h * 1.16, p.h * 1.16);
+      }
       drawPerson(ctx, p.person, p.x, gy, p.h, {
         walk: p.walking ? t * 9.5 : 0,
         sway: p.walking ? 0 : t * 1.4,
@@ -2376,9 +3057,44 @@
       var pm = personMetrics(p.person, p.h);
       var headTopY = gy - pm.top;
       if (p.mood) drawMoodBadge(ctx, p.x + pm.headR * 1.3, headTopY + pm.headR * 0.42, p.h * 0.045, p.person, p.mood, t);
-      if (p.person.bubble && (p.bubbleAlpha == null || p.bubbleAlpha > 0.02)) {
+      // «пузырь разговора»: покупатель готов заговорить сам, без меню
+      if (p.talkCue) {
+        var cue = 0.62 + 0.38 * Math.sin(t * 3.4 + p.x * 0.013);
+        // в компактном HUD карточка покупателя закрывает левую сторону — пузырь уводим вправо
+        var cueRight = !!art.compact;
+        var qx = p.x + (cueRight ? 1 : -1) * pm.headR * 1.36;
+        var qy = headTopY + pm.headR * (cueRight ? 0.16 : 0.3);
         ctx.save();
-        ctx.globalAlpha = p.bubbleAlpha == null ? 1 : Math.min(1, p.bubbleAlpha);
+        ctx.globalAlpha = (p.alpha == null ? 1 : p.alpha) * cue;
+        ctx.shadowColor = 'rgba(255,205,135,0.75)';
+        ctx.shadowBlur = 12;
+        fillRR(ctx, qx - 17, qy - 14, 34, 25, 9, 'rgba(255,242,220,0.97)');
+        ctx.beginPath();
+        if (cueRight) {
+          ctx.moveTo(qx + 2, qy + 10);
+          ctx.lineTo(qx - 8, qy + 17);
+          ctx.lineTo(qx - 10, qy + 7);
+        } else {
+          ctx.moveTo(qx - 2, qy + 10);
+          ctx.lineTo(qx + 8, qy + 17);
+          ctx.lineTo(qx + 10, qy + 7);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255,242,220,0.97)';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        [-7, 0, 7].forEach(function (dx) {
+          ctx.beginPath();
+          ctx.arc(qx + dx, qy - 1.5, 2.1, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(92,56,30,0.82)';
+          ctx.fill();
+        });
+        ctx.restore();
+      }
+      if (p.person.bubble && !(art.compact && p.focus) && !(env.hideMainBubble && p.focus) &&
+        (p.bubbleAlpha == null || p.bubbleAlpha > 0.02)) {
+        ctx.save();
+        ctx.globalAlpha = (p.bubbleAlpha == null ? 1 : Math.min(1, p.bubbleAlpha)) * (p.alpha == null ? 1 : p.alpha);
         bubble(ctx, p.person.bubble, Math.max(210, Math.min(1070, p.x)), headTopY - pm.headR * 0.1 + 10, { size: p.small ? 16 : 21, maxW: p.small ? 300 : 430 });
         ctx.restore();
       }
@@ -2404,6 +3120,26 @@
     ctx.closePath();
     ctx.fillStyle = deskG;
     ctx.fill();
+    // скин ПВЗ: цветная кромка стола
+    var pvzSkin = (PVZ.state && PVZ.state.skinChoice) ? PVZ.state.skinChoice('pvz') : 'standard';
+    var pvzEdge = {
+      mint: { rgb: '143,208,192', accent: '255,212,121' },
+      sunset: { rgb: '228,87,46', accent: '255,178,122' },
+      night: { rgb: '110,150,220', accent: '159,214,198' }
+    }[pvzSkin];
+    if (pvzEdge) {
+      var skinEdge = ctx.createLinearGradient(0, 0, 1280, 0);
+      skinEdge.addColorStop(0, 'rgba(' + pvzEdge.rgb + ',0)');
+      skinEdge.addColorStop(0.18, 'rgba(' + pvzEdge.rgb + ',0.55)');
+      skinEdge.addColorStop(0.82, 'rgba(' + pvzEdge.rgb + ',0.55)');
+      skinEdge.addColorStop(1, 'rgba(' + pvzEdge.rgb + ',0)');
+      ctx.fillStyle = skinEdge;
+      ctx.fillRect(0, 691, 1280, 5);
+      ctx.fillStyle = 'rgba(' + pvzEdge.rgb + ',0.7)';
+      ctx.fillRect(40, 466, 1200, 5);
+      ctx.fillStyle = 'rgba(' + pvzEdge.accent + ',0.55)';
+      ctx.fillRect(120, 696, 1040, 2);
+    }
     // задняя кромка
     ctx.fillStyle = '#8b5a34';
     ctx.fillRect(40, 468, 1200, 7);
@@ -2592,7 +3328,7 @@
     });
     // пылинки, плавающие в свете
     ctx.save();
-    for (var mi = 0; mi < 16; mi++) {
+    for (var mi = 0; mi < (art.lowPower ? 6 : 16); mi++) {
       var mx = U.hash(mi * 3.1) * 1280;
       var my = 96 + U.hash(mi * 7.7) * 352 + Math.sin(t * 0.5 + mi) * 13;
       ctx.globalAlpha = 0.05 + 0.07 * (0.5 + 0.5 * Math.sin(t * 0.9 + mi * 1.7));
@@ -4520,7 +5256,8 @@
 
   /* Кот на столе: несколько поз и анимаций */
   function drawDeskCat(ctx, x, y, size, t, anim, cat) {
-    var pal = CAT_FURS[(cat && cat.fur) || 'ginger'] || CAT_FURS.ginger;
+    var fur = (PVZ.state && PVZ.state.catFur) ? PVZ.state.catFur() : ((cat && cat.fur) || 'ginger');
+    var pal = CAT_FURS[fur] || CAT_FURS.ginger;
     var s = size;
     var blink = Math.sin(t * 1.6) > 0.955;
     anim = anim || 'sit';
@@ -5127,7 +5864,7 @@
     ctx.lineWidth = 50;
     ctx.beginPath(); ctx.moveTo(fromX, fromY); ctx.lineTo(fromX + (toX - fromX) * 0.4, fromY + (toY - fromY) * 0.4 + 26); ctx.stroke();
     ctx.translate(toX, toY);
-    ctx.rotate(ang);
+    ctx.rotate(opt.handAngle == null ? ang : opt.handAngle);
     // манжета
     fillRR(ctx, -25, 14, 50, 24, 9, '#2c4760');
     // ладонь
@@ -5207,20 +5944,6 @@
     drawArmHand(ctx, 438, 790, bx - 4, holdY);
     drawArmHand(ctx, 842, 790, bx + bw + 4, holdY);
     drawParcel(ctx, bx, by, bw, bh, { seed: 3, rot: -0.02, code: held.code });
-    // ладони поверх боковых граней: коробку действительно держат
-    ctx.save();
-    ctx.fillStyle = HAND_SKIN;
-    ctx.beginPath(); ctx.ellipse(bx + 1, holdY, 22, 27, 0.15, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(bx + bw - 1, holdY, 22, 27, -0.15, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(120,80,50,0.25)';
-    ctx.lineWidth = 2;
-    for (var cf = 0; cf < 3; cf++) {
-      ctx.beginPath();
-      ctx.moveTo(bx + 7, holdY - 10 + cf * 9); ctx.lineTo(bx + 20, holdY - 9 + cf * 9);
-      ctx.moveTo(bx + bw - 7, holdY - 10 + cf * 9); ctx.lineTo(bx + bw - 20, holdY - 9 + cf * 9);
-      ctx.stroke();
-    }
-    ctx.restore();
     if (held.scanned) {
       ctx.save();
       ctx.shadowColor = 'rgba(90,200,140,0.9)';
@@ -5469,9 +6192,11 @@
     if ((phase === 'cut' || phase === 'bagCut') && u.tool) {
       var hx = u.hx == null ? 640 : u.hx;
       var hy = u.hy == null ? 318 : u.hy;
-      drawArmHand(ctx, hx + 150, 800, hx, hy);
-      if (u.tool === 'knife') drawKnifeTool(ctx, hx - 4, hy, -0.16, 1.05);
-      else drawScissorsTool(ctx, hx - 6, hy, 0.1, 1.0);
+      var toolAngle = u.tool === 'knife' ? -0.16 : 0.1;
+      var gripX = u.tool === 'knife' ? 40 : 46;
+      drawArmHand(ctx, hx + 160, 800, hx + gripX, hy + 2, { handAngle: toolAngle });
+      if (u.tool === 'knife') drawKnifeTool(ctx, hx - 4, hy, toolAngle, 1.05);
+      else drawScissorsTool(ctx, hx - 6, hy, toolAngle, 1.0);
     }
     ctx.restore(); // конец наклона
 
@@ -5505,17 +6230,19 @@
     // (рисуется внутри группы наклона)
 
     // верхняя панель с шагами
-    art.panel(ctx, 372, 18, 536, 92, { bg: 'rgba(16,11,8,0.93)', r: 14, border: 'rgba(255,200,150,0.28)' });
-    txt(ctx, 'ВСКРЫТИЕ ПОСЫЛКИ', 640, 42, 15, '#ffc27a', 800, 'center');
-    txt(ctx, 'заказ ' + (u.code || '—'), 640, 60, 11.5, 'rgba(255,235,215,0.55)', 700, 'center');
+    art.paper(ctx, 372, 18, 536, 92, {
+      r: 12, step: 18, margin: false, torn: false, tape: false, shadow: 8, seed: 9.1
+    });
+    txt(ctx, 'ВСКРЫТИЕ ПОСЫЛКИ', 640, 42, 15, '#7a3b2e', 800, 'center');
+    txt(ctx, 'заказ ' + (u.code || '—'), 640, 60, 11.5, 'rgba(70,82,92,0.6)', 700, 'center');
     var steps = ['Нож', 'Пакет', 'Товар'];
     var stepIdx = phase === 'cut' || phase === 'opening' || phase === 'knifeIdle' || phase === 'lean' ? 0
       : phase === 'bagCut' ? 1 : 2;
     for (var st2 = 0; st2 < 3; st2++) {
       var sx2 = 412 + st2 * 152;
       var on = st2 === stepIdx;
-      fillRR(ctx, sx2, 70, 136, 26, 13, on ? '#f2994a' : 'rgba(255,255,255,0.08)');
-      txt(ctx, (st2 + 1) + ' · ' + steps[st2], sx2 + 68, 88, 11.5, on ? '#2a1a10' : 'rgba(255,240,220,0.6)', 800, 'center');
+      fillRR(ctx, sx2, 70, 136, 26, 13, on ? '#c07832' : 'rgba(90,80,60,0.14)');
+      txt(ctx, (st2 + 1) + ' · ' + steps[st2], sx2 + 68, 88, 11.5, on ? '#fff8e4' : 'rgba(47,58,69,0.55)', 800, 'center');
     }
 
     // инструкция
@@ -5561,116 +6288,123 @@
 
   /* ---------------- HUD ---------------- */
   /* Компактный HUD для телефона: две-три крупные строки вместо семи мелких панелей. */
+  /* Бумажная плашка HUD: та же тетрадь, только компактная. */
+  function hudNote(ctx, x, y, w, h, opts) {
+    opts = opts || {};
+    var rad = opts.r == null ? 14 : opts.r;
+    paper(ctx, x, y, w, h, {
+      r: rad, step: opts.step || 20, margin: false,
+      torn: !!opts.torn, tape: !!opts.tape,
+      bg: opts.bg || '#f7f0dd',
+      shadow: opts.shadow == null ? 8 : opts.shadow,
+      seed: x * 0.013 + y * 0.021
+    });
+    strokeRR(ctx, x, y, w, h, rad,
+      opts.danger ? 'rgba(184,86,74,0.62)' : 'rgba(120,95,70,0.35)',
+      opts.danger ? 2 : 1.2);
+  }
+
   function drawHUDCompact(ctx, o) {
+    // В диалоге на телефоне HUD только мешает: лист тетради занимает экран.
+    if (o.dialog) return;
     var W = 1280;
     var phaseNames = { morning: 'УТРО', day: 'ДЕНЬ', evening: 'ВЕЧЕР' };
     var lowRating = o.rating < (o.ratingWarn || 3.5);
     var hudName = (PVZ.state && PVZ.state.title) ? PVZ.state.title() : 'ПВЗ №14';
+    var ink = '#2f3a45';
+    var sub = 'rgba(47,58,69,0.62)';
+    var money = '#9a6a1f';
+    var good = '#4f7a43';
+    var warn = '#b5652a';
+    var bad = '#b8564a';
+    var barBg = 'rgba(90,80,60,0.18)';
 
-    panel(ctx, 16, 12, 1248, 88, {
-      bg: lowRating ? 'rgba(84,32,24,0.92)' : 'rgba(24,17,13,0.9)', r: 20,
-      border: lowRating ? 'rgba(255,120,90,0.55)' : 'rgba(255,235,210,0.16)'
-    });
+    hudNote(ctx, 16, 12, 1248, 88, { r: 18, danger: lowRating, torn: true });
 
     // день и место
-    txt(ctx, 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : ''), 36, 52, 26, '#fff3e2', 800);
-    if (o.endless) txt(ctx, '∞', 292, 52, 24, '#ffd479', 800, 'right');
-    var sub = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, 250, 17, 700, 12);
-    txt(ctx, sub.text, 36, 78, sub.size, 'rgba(255,236,214,0.68)', 700);
+    txt(ctx, 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : ''), 36, 52, 26, ink, 800);
+    if (o.endless) txt(ctx, '∞', 292, 52, 24, money, 800, 'right');
+    var subm = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, 250, 17, 700, 13);
+    txt(ctx, subm.text, 36, 78, subm.size, sub, 700);
 
-    ctx.fillStyle = 'rgba(255,235,210,0.1)';
+    ctx.fillStyle = 'rgba(90,80,60,0.18)';
     [306, 462, 646, 812, 1128].forEach(function (x) { ctx.fillRect(x, 26, 1, 60); });
 
     // выручка
-    txt(ctx, 'ВЫРУЧКА', 322, 38, 14, 'rgba(255,236,214,0.6)', 800);
-    txt(ctx, U.fmtMoney(o.revenue || 0), 322, 72, 25, '#ffd479', 800);
+    txt(ctx, 'ВЫРУЧКА', 322, 38, 16, sub, 800);
+    txt(ctx, U.fmtMoney(o.revenue || 0), 322, 72, 25, money, 800);
 
     // рейтинг
-    txt(ctx, 'РЕЙТИНГ', 478, 38, 14, lowRating ? '#ffb59d' : 'rgba(255,236,214,0.6)', 800);
-    stars(ctx, 486, 62, o.rating, 11);
-    txt(ctx, o.rating.toFixed(2), 570, 70, 21, lowRating ? '#ffb59d' : '#fff3e2', 800);
+    txt(ctx, 'РЕЙТИНГ', 478, 38, 16, lowRating ? bad : sub, 800);
+    stars(ctx, 486, 62, o.rating, 11, 'rgba(90,80,60,0.22)');
+    txt(ctx, o.rating.toFixed(2), 570, 70, 21, lowRating ? bad : ink, 800);
     if (lowRating) {
       var pulse = 0.55 + 0.45 * Math.sin((o.t || 0) * 5);
       ctx.save();
       ctx.globalAlpha = pulse;
-      txt(ctx, 'риск', 632, 70, 15, '#ffc2a8', 800, 'right');
+      txt(ctx, 'риск', 632, 70, 15, bad, 800, 'right');
       ctx.restore();
     }
 
     // план
     if (o.plan) {
       var pct = Math.min(1, o.plan.done / Math.max(1, o.plan.plan));
-      txt(ctx, 'ПЛАН', 662, 38, 14, 'rgba(255,236,214,0.6)', 800);
-      txt(ctx, o.plan.done + ' / ' + o.plan.plan, 662, 70, 24, pct >= 1 ? '#8fe0a8' : '#fff3e2', 800);
-      bar(ctx, 662, 78, 130, 8, pct, pct >= 1 ? '#5aa877' : '#f2994a', 'rgba(0,0,0,0.4)');
+      txt(ctx, 'ПЛАН', 662, 38, 16, sub, 800);
+      txt(ctx, o.plan.done + ' / ' + o.plan.plan, 662, 70, 24, pct >= 1 ? good : ink, 800);
+      bar(ctx, 662, 78, 130, 8, pct, pct >= 1 ? '#5a8a52' : '#c07832', barBg);
     }
 
     // событие дня или час пик
     if (o.rush) {
-      txt(ctx, 'ЧАС ПИК · ' + Math.ceil(Math.max(0, o.rush.left)) + ' с', 828, 48, 19, '#ffb27a', 900);
-      bar(ctx, 828, 62, 280, 12, Math.max(0, o.rush.left / Math.max(1, o.rush.total)), '#ff7a4a', 'rgba(0,0,0,0.45)');
-      txt(ctx, 'чаевые +40%', 828, 90, 13, 'rgba(255,225,205,0.72)', 700);
+      txt(ctx, 'ЧАС ПИК · ' + Math.ceil(Math.max(0, o.rush.left)) + ' с', 828, 48, 19, warn, 900);
+      bar(ctx, 828, 62, 280, 12, Math.max(0, o.rush.left / Math.max(1, o.rush.total)), '#c07832', barBg);
+      txt(ctx, 'чаевые +40%', 828, 90, 13, 'rgba(122,59,46,0.75)', 700);
     } else if (o.dayMod) {
-      var ev = fitTxt(ctx, (o.dayMod.icon || '☀') + ' ' + String(o.dayMod.label || '').toUpperCase(), 280, 19, 900, 14);
-      txt(ctx, ev.text, 828, 46, ev.size, o.dayMod.color || '#9fd6c6', 900);
-      txt(ctx, 'событие дня', 828, 86, 13, 'rgba(255,236,214,0.68)', 600);
+      var ev = fitTxt(ctx, (o.dayMod.icon || '☀') + ' ' + String(o.dayMod.label || '').toUpperCase(), 280, 21, 900, 14);
+      txt(ctx, ev.text, 828, 52, ev.size, '#7a3b2e', 900);
     }
 
     // серия
     if (o.streak) {
-      txt(ctx, 'СЕРИЯ', 1244, 38, 14, 'rgba(255,236,214,0.6)', 800, 'right');
-      txt(ctx, '×' + o.streak, 1244, 70, 24, o.streak >= 5 ? '#ffd479' : '#fff3e2', 800, 'right');
+      txt(ctx, 'СЕРИЯ', 1244, 38, 16, sub, 800, 'right');
+      txt(ctx, '×' + o.streak, 1244, 70, 24, o.streak >= 5 ? money : ink, 800, 'right');
     }
 
-    // карточка покупателя
-    if (o.customer) {
+    // карточка покупателя (в диалоге её заменяет лист разговора)
+    if (o.customer && !o.dialog) {
       var cc = o.customer;
-      panel(ctx, 16, 116, 560, 176, { bg: 'rgba(28,20,16,0.94)', r: 18, border: 'rgba(255,235,210,0.14)' });
-      txt(ctx, cc.walking ? 'ПОДХОДИТ · ТАЛОН ' + (cc.talon || '—') : 'У СТОЙКИ · ТАЛОН ' + (cc.talon || '—'),
-        36, 142, 14, 'rgba(255,236,214,0.62)', 800);
-      var nm = fitTxt(ctx, cc.name || 'Покупатель', 500, 25, 700, 16);
-      txt(ctx, nm.text, 36, 176, nm.size, '#fff3e2', 700);
+      hudNote(ctx, 16, 116, 560, 176, { r: 16, tape: true });
+      txt(ctx, 'У СТОЙКИ', 36, 142, 16, sub, 800);
+      var nm = fitTxt(ctx, cc.name || 'Покупатель', 500, 25, 700, 18);
+      txt(ctx, nm.text, 36, 176, nm.size, ink, 700);
       if (cc.moodLabel) {
-        var moodW = txtW(ctx, cc.moodLabel, 17, 700) + 44;
-        fillRR(ctx, 36, 188, moodW, 30, 15, 'rgba(242,153,74,0.18)');
-        txt(ctx, cc.moodIcon || '🙂', 52, 209, 16, '#ffd8a8', 700, 'center');
-        txt(ctx, cc.moodLabel, 66, 209, 17, '#ffd8a8', 700);
+        var moodW = txtW(ctx, cc.moodLabel, 18, 700) + 44;
+        fillRR(ctx, 36, 188, moodW, 30, 15, 'rgba(242,153,74,0.16)');
+        txt(ctx, cc.moodIcon || '🙂', 52, 209, 16, '#8a5a24', 700, 'center');
+        txt(ctx, cc.moodLabel, 66, 209, 18, '#8a5a24', 700);
       }
-      if (cc.parcels > 1) txt(ctx, cc.parcels + ' посылки', 552, 209, 15, '#9fd6c6', 700, 'right');
-      if (cc.code) txt(ctx, cc.masked ? 'код ••••' : 'код ' + cc.code, 36, 246, 22, '#ffd479', 800);
+      if (cc.parcels > 1) txt(ctx, cc.parcels + ' посылки', 552, 209, 16, '#3f6f62', 700, 'right');
+      if (cc.code) txt(ctx, cc.masked ? 'код ••••' : 'код ' + cc.code, 36, 246, 22, money, 800);
       else {
         var kindName = { return: 'возврат', question: 'вопрос', resolve: 'претензия', 'fitting-back': 'из примерочной', late: 'опоздавший', courier: 'курьер', guest: 'гость', shady: 'странный тип' }[cc.kind] || '';
-        if (kindName) txt(ctx, kindName, 36, 246, 19, 'rgba(255,236,214,0.7)', 600);
+        if (kindName) txt(ctx, kindName, 36, 246, 20, sub, 600);
       }
-      txt(ctx, 'ТЕРПЕНИЕ', 36, 268, 13, 'rgba(255,236,214,0.68)', 800);
-      var pc = cc.patience > 0.6 ? '#5aa877' : cc.patience > 0.3 ? '#f2c14a' : '#e4572e';
-      bar(ctx, 140, 261, 416, 13, cc.patience, pc, 'rgba(0,0,0,0.4)');
-    }
-
-    // очередь
-    if (o.queue) {
-      var qy = o.customer ? 302 : 116;
-      panel(ctx, 16, qy, 208, 46, { bg: 'rgba(28,20,16,0.82)', r: 16 });
-      txt(ctx, 'В ОЧЕРЕДИ: ' + o.queue, 34, qy + 30, 19, '#f7ead8', 700);
+      txt(ctx, 'ТЕРПЕНИЕ', 36, 268, 15, sub, 800);
+      var pc = cc.patience > 0.6 ? good : cc.patience > 0.3 ? '#b58a2a' : bad;
+      bar(ctx, 140, 261, 416, 13, cc.patience, pc, barBg);
     }
 
     // задачи смены (крупно, справа; в обучении их заменяет панель обучения)
     if (o.objectives && o.objectives.length && !o.tutorial) {
       var ow = 424, oh = 38 + o.objectives.length * 34;
       var ox = W - ow - 16, oy = 116;
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.45)';
-      ctx.shadowBlur = 24;
-      ctx.shadowOffsetY = 8;
-      fillRR(ctx, ox, oy, ow, oh, 18, 'rgba(26,18,14,0.97)');
-      ctx.restore();
-      strokeRR(ctx, ox, oy, ow, oh, 18, 'rgba(255,235,210,0.18)', 1.4);
-      txt(ctx, 'ЗАДАЧИ СМЕНЫ', ox + 20, oy + 26, 15, 'rgba(255,236,214,0.68)', 800);
+      hudNote(ctx, ox, oy, ow, oh, { r: 16 });
+      txt(ctx, 'ЗАДАЧИ СМЕНЫ', ox + 20, oy + 26, 16, sub, 800);
       o.objectives.forEach(function (ob, i) {
         var y = oy + 58 + i * 34;
         ctx.beginPath();
         ctx.arc(ox + 28, y - 6, 9, 0, Math.PI * 2);
-        ctx.fillStyle = ob.done ? P.green : 'rgba(255,255,255,0.14)';
+        ctx.fillStyle = ob.done ? '#5a8a52' : 'rgba(90,80,60,0.18)';
         ctx.fill();
         if (ob.done) {
           ctx.strokeStyle = '#fff';
@@ -5682,30 +6416,31 @@
           ctx.stroke();
         }
         var label = ob.progress && !ob.done ? ob.text + ' · ' + ob.progress : ob.text;
-        var ft = fitTxt(ctx, label, ow - 60, 17, 600, 12);
-        txt(ctx, ft.text, ox + 48, y, ft.size, ob.done ? 'rgba(180,230,200,0.8)' : '#f7ead8', 600);
+        var ft = fitTxt(ctx, label, ow - 60, 17, 600, 13);
+        txt(ctx, ft.text, ox + 48, y, ft.size, ob.done ? good : ink, 600);
       });
     }
 
     // удерживаемая посылка
     if (o.held && !o.dialog) {
-      panel(ctx, 16, 580, 392, 84, { bg: 'rgba(28,20,16,0.9)', r: 16 });
+      hudNote(ctx, 16, 580, 392, 84, { r: 14 });
       if (o.held.unpacked) {
         drawCatalogItem(ctx, o.held.item, o.held.kind, 30, 590, 56, 56);
       } else {
         drawParcel(ctx, 32, 592, 54, 50, { seed: 2 });
       }
-      txt(ctx, o.held.unpacked ? 'ТОВАР В РУКАХ' : (o.held.onTable ? 'НА СТОЛЕ' : 'В РУКАХ'), 100, 606, 14, 'rgba(255,236,214,0.62)', 800);
-      txt(ctx, o.held.code, 100, 634, 23, '#ffd479', 800);
-      txt(ctx, o.held.unpacked ? o.held.item : o.held.scanned ? 'вскройте коробку' : (o.held.onTable ? 'нужно сканировать' : 'положите на стол'), 100, 656, 13,
-        o.held.unpacked ? '#8fe0a8' : o.held.scanned ? '#ffd479' : '#ffb27a', 600);
+      txt(ctx, o.held.unpacked ? 'ТОВАР В РУКАХ' : (o.held.onTable ? 'НА СТОЛЕ' : 'В РУКАХ'), 100, 606, 15, sub, 800);
+      txt(ctx, o.held.code, 100, 634, 24, money, 800);
+      txt(ctx, o.held.unpacked ? o.held.item : o.held.scanned ? 'вскройте коробку' : (o.held.onTable ? 'нужно сканировать' : 'положите на стол'), 100, 656, 15,
+        o.held.unpacked ? good : o.held.scanned ? money : warn, 600);
     }
 
     // подсказка
     if (o.hint && !o.dialog) {
-      var hw = Math.min(1180, txtW(ctx, o.hint, 18, 600) + 64);
-      panel(ctx, (W - hw) / 2, 662, hw, 46, { bg: 'rgba(24,17,13,0.86)', r: 23, border: 'rgba(255,235,210,0.14)' });
-      txt(ctx, o.hint, W / 2, 690, 18, '#f6ead9', 600, 'center');
+      var hw = Math.min(1180, txtW(ctx, o.hint, 20, 600) + 64);
+      hw = Math.ceil(hw / 16) * 16;
+      hudNote(ctx, (W - hw) / 2, 662, hw, 46, { r: 20, shadow: 6 });
+      txt(ctx, o.hint, W / 2, 690, 20, ink, 600, 'center');
     }
   }
 
@@ -5713,177 +6448,122 @@
     if (art.compact) { drawHUDCompact(ctx, o); return; }
     var W = 1280;
     var phaseNames = { morning: 'УТРО', day: 'ДЕНЬ', evening: 'ВЕЧЕР' };
+    var ink = '#2f3a45';
+    var sub = 'rgba(47,58,69,0.62)';
+    var money = '#9a6a1f';
+    var good = '#4f7a43';
+    var warn = '#b5652a';
+    var bad = '#b8564a';
+    var barBg = 'rgba(90,80,60,0.18)';
 
     // день и фаза (часы переехали на рабочий стол и в ноутбук)
-    panel(ctx, 20, 16, 236, 84, { bg: 'rgba(28,20,16,0.82)', r: 18, border: 'rgba(255,235,210,0.14)' });
-    txt(ctx, 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : ''), 40, 52, o.winDay && o.day > 9 ? 24 : 27, '#fff3e2', 800);
-    if (o.endless) txt(ctx, '∞', 240, 56, 24, '#ffd479', 800, 'right');
+    hudNote(ctx, 20, 16, 236, 84, { r: 16, torn: true });
+    txt(ctx, 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : ''), 40, 52, o.winDay && o.day > 9 ? 24 : 27, ink, 800);
+    if (o.endless) txt(ctx, '∞', 240, 56, 24, money, 800, 'right');
     var hudName = (PVZ.state && PVZ.state.title) ? PVZ.state.title() : 'ПВЗ №14';
     var hudNameFit = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, 200, 12, 700, 8);
-    txt(ctx, hudNameFit.text, 40, 78, hudNameFit.size, 'rgba(255,236,214,0.6)', 700);
+    txt(ctx, hudNameFit.text, 40, 78, hudNameFit.size, sub, 700);
 
     // выручка смены + рейтинг; низкий рейтинг подсвечиваем
     var lowRating = o.rating < (o.ratingWarn || 3.5);
-    panel(ctx, 272, 16, 292, 84, {
-      bg: lowRating ? 'rgba(84,32,24,0.86)' : 'rgba(28,20,16,0.82)',
-      r: 18,
-      border: lowRating ? 'rgba(255,120,90,0.55)' : 'rgba(255,235,210,0.14)'
-    });
-    txt(ctx, 'ВЫРУЧКА СМЕНЫ', 292, 40, 10, lowRating ? 'rgba(255,196,170,0.75)' : 'rgba(255,236,214,0.68)', 800);
-    txt(ctx, U.fmtMoney(o.revenue || 0), 292, 66, 20, '#ffd479', 800);
-    stars(ctx, 292, 84, o.rating, 10);
-    txt(ctx, o.rating.toFixed(2), 292 + 5 * 13 + 6, 89, 11, lowRating ? '#ffb59d' : 'rgba(255,240,220,0.85)', 800);
+    hudNote(ctx, 272, 16, 292, 84, { r: 16, danger: lowRating });
+    txt(ctx, 'ВЫРУЧКА СМЕНЫ', 292, 40, 10, lowRating ? bad : sub, 800);
+    txt(ctx, U.fmtMoney(o.revenue || 0), 292, 66, 20, money, 800);
+    stars(ctx, 292, 84, o.rating, 10, 'rgba(90,80,60,0.22)');
+    txt(ctx, o.rating.toFixed(2), 292 + 5 * 13 + 6, 89, 11, lowRating ? bad : ink, 800);
     if (lowRating) {
       var pulse = 0.55 + 0.45 * Math.sin((o.t || 0) * 5);
       ctx.save();
       ctx.globalAlpha = pulse;
-      txt(ctx, 'риск закрытия', 546, 40, 10.5, '#ffc2a8', 800, 'right');
+      txt(ctx, 'риск закрытия', 546, 40, 10.5, bad, 800, 'right');
       ctx.restore();
     }
-    // последние оценки клиентов: видно, куда едет рейтинг и почему
+    // последние оценки клиентов
     var rlog = Array.isArray(o.ratingLog) ? o.ratingLog.slice(-5) : [];
     if (rlog.length) {
       rlog.forEach(function (e, i) {
         var sc = e && e.s != null ? e.s : (typeof e === 'number' ? e : 3);
-        var col = sc >= 5 ? '#8fe0a8' : sc >= 4 ? '#c8e08a' : sc >= 3 ? '#f2c14a' : '#e4572e';
+        var col = sc >= 5 ? good : sc >= 4 ? '#7a9a4a' : sc >= 3 ? '#b58a2a' : bad;
         ctx.beginPath();
         ctx.arc(408 + i * 13, 86, 3.6, 0, Math.PI * 2);
         ctx.fillStyle = col;
         ctx.fill();
       });
       var trend = o.ratingTrend || 0;
-      if (trend > 0.15) txt(ctx, '▲', 494, 90, 10, '#8fe0a8', 800);
-      else if (trend < -0.15) txt(ctx, '▼', 494, 90, 10, '#ff8a5c', 800);
-      else txt(ctx, '·', 494, 90, 10, 'rgba(255,236,214,0.4)', 800);
+      if (trend > 0.15) txt(ctx, '▲', 494, 90, 10, good, 800);
+      else if (trend < -0.15) txt(ctx, '▼', 494, 90, 10, bad, 800);
+      else txt(ctx, '·', 494, 90, 10, 'rgba(47,58,69,0.4)', 800);
     }
 
     // план дня
     if (o.plan) {
       var pw = 176;
-      panel(ctx, 580, 16, pw, 84, { bg: 'rgba(28,20,16,0.82)', r: 18, border: 'rgba(255,235,210,0.14)' });
-      txt(ctx, 'ПЛАН ДНЯ', 600, 40, 10, 'rgba(255,236,214,0.68)', 800);
+      hudNote(ctx, 580, 16, pw, 84, { r: 16 });
+      txt(ctx, 'ПЛАН ДНЯ', 600, 40, 10, sub, 800);
       var pct = Math.min(1, o.plan.done / Math.max(1, o.plan.plan));
-      txt(ctx, o.plan.done + ' / ' + o.plan.plan, 600, 67, 19, pct >= 1 ? '#8fe0a8' : '#fff3e2', 800);
-      bar(ctx, 600, 78, pw - 40, 8, pct, pct >= 1 ? '#5aa877' : '#f2994a', 'rgba(0,0,0,0.4)');
+      txt(ctx, o.plan.done + ' / ' + o.plan.plan, 600, 67, 19, pct >= 1 ? good : ink, 800);
+      bar(ctx, 600, 78, pw - 40, 8, pct, pct >= 1 ? '#5a8a52' : '#c07832', barBg);
     }
 
-    // серия выдач: сколько клиентов подряд обслужено без жалоб
+    // серия выдач: только число
     if (o.streak != null && o.streak > 0) {
       var hot = o.streak >= 5;
-      var pulse = 0.5 + 0.5 * Math.sin((o.t || 0) * 4);
-      ctx.save();
-      if (hot) { ctx.shadowColor = 'rgba(242,153,74,' + (0.3 + pulse * 0.35) + ')'; ctx.shadowBlur = 18; }
-      panel(ctx, 772, 16, 178, 84, {
-        bg: hot ? 'rgba(64,32,16,0.9)' : 'rgba(28,20,16,0.82)', r: 18,
-        border: hot ? 'rgba(255,170,90,' + (0.35 + pulse * 0.35) + ')' : 'rgba(255,235,210,0.14)'
-      });
-      ctx.restore();
-      txt(ctx, 'СЕРИЯ', 790, 40, 10, 'rgba(255,236,214,0.68)', 800);
-      txt(ctx, '×' + o.streak, 790, 72, 28, hot ? '#ffd479' : '#fff3e2', 800);
-      txt(ctx, o.streak >= 8 ? 'бонус максимальный' : '+' + Math.min(8, o.streak) * 5 + ' ₽ за выдачу',
-        858, 64, 10, hot ? 'rgba(255,214,150,0.9)' : 'rgba(255,236,214,0.5)', 700);
-      bar(ctx, 858, 74, 74, 7, (o.streak % 5) / 5, hot ? '#f2994a' : '#5aa877', 'rgba(0,0,0,0.4)');
+      hudNote(ctx, 772, 16, 178, 84, { r: 16, danger: hot });
+      txt(ctx, 'СЕРИЯ', 790, 40, 10, sub, 800);
+      txt(ctx, '×' + o.streak, 790, 72, 28, hot ? money : ink, 800);
     }
 
-    // событие дня и час пик
+    // событие дня и час пик: коротко, без описаний
     if (o.dayMod || o.rush) {
       var rx = 962, ry = 16, rw = 298, rh = 84;
       var rushOn = !!o.rush;
-      ctx.save();
-      if (rushOn) { ctx.shadowColor = 'rgba(255,90,50,0.55)'; ctx.shadowBlur = 20; }
-      panel(ctx, rx, ry, rw, rh, {
-        bg: rushOn ? 'rgba(74,26,16,0.92)' : 'rgba(28,20,16,0.82)', r: 18,
-        border: rushOn ? 'rgba(255,120,80,0.6)' : 'rgba(255,235,210,0.14)'
-      });
-      ctx.restore();
+      hudNote(ctx, rx, ry, rw, rh, { r: 16, danger: rushOn });
       if (rushOn) {
-        txt(ctx, 'ЧАС ПИК', rx + 18, ry + 30, 13, '#ffb27a', 900);
-        txt(ctx, 'чаевые +40% · поток ×2', rx + 18, ry + 48, 10, 'rgba(255,225,205,0.7)', 700);
+        txt(ctx, 'ЧАС ПИК', rx + 18, ry + 32, 14, warn, 900);
         var left = Math.max(0, o.rush.left);
-        txt(ctx, Math.ceil(left) + ' с', rx + rw - 18, ry + 30, 13, '#ffd8c8', 800, 'right');
-        bar(ctx, rx + 18, ry + 62, rw - 36, 12, Math.max(0, o.rush.left / Math.max(1, o.rush.total)), '#ff7a4a', 'rgba(0,0,0,0.45)');
-        txt(ctx, 'Держите темп!', rx + rw / 2, ry + 80, 9, 'rgba(255,225,205,0.55)', 700, 'center');
+        txt(ctx, Math.ceil(left) + ' с', rx + rw - 18, ry + 32, 14, bad, 800, 'right');
+        bar(ctx, rx + 18, ry + 50, rw - 36, 12, Math.max(0, o.rush.left / Math.max(1, o.rush.total)), '#c07832', barBg);
       } else if (o.dayMod) {
-        txt(ctx, (o.dayMod.icon || '☀') + ' ' + String(o.dayMod.label || '').toUpperCase(), rx + 18, ry + 30, 13, o.dayMod.color || '#9fd6c6', 900);
-        var lines = U.wrapLines(ctx, o.dayMod.desc || '', rw - 36, 10.5, 600);
-        lines.slice(0, 2).forEach(function (ln, i) {
-          txt(ctx, ln, rx + 18, ry + 50 + i * 14, 10.5, 'rgba(255,236,214,0.62)', 600);
-        });
-        txt(ctx, 'день ' + o.day, rx + rw - 18, ry + 30, 11, 'rgba(255,236,214,0.6)', 700, 'right');
+        var ev = fitTxt(ctx, (o.dayMod.icon || '☀') + ' ' + String(o.dayMod.label || '').toUpperCase(), rw - 36, 14, 900, 11);
+        txt(ctx, ev.text, rx + 18, ry + 50, ev.size, '#7a3b2e', 900);
       }
     }
 
     // карточка текущего покупателя
-    if (o.customer) {
+    if (o.customer && !o.dialog) {
       var cc = o.customer;
-      panel(ctx, 20, 116, 348, 154, { bg: 'rgba(28,20,16,0.94)', r: 16, border: 'rgba(255,235,210,0.12)' });
-      txt(ctx, cc.walking ? 'ПОДХОДИТ К СТОЙКЕ · ТАЛОН ' + (cc.talon || '—') : 'У СТОЙКИ · ТАЛОН ' + (cc.talon || '—'), 38, 138, 10, 'rgba(255,236,214,0.5)', 800);
-      txt(ctx, cc.name || 'Покупатель', 38, 164, 18, '#fff3e2', 700);
-      // настроение
+      hudNote(ctx, 20, 116, 348, 154, { r: 14, tape: true });
+      txt(ctx, 'У СТОЙКИ', 38, 138, 10, sub, 800);
+      txt(ctx, cc.name || 'Покупатель', 38, 164, 18, ink, 700);
       if (cc.moodLabel) {
         var moodW = txtW(ctx, cc.moodLabel, 12, 700) + 34;
         fillRR(ctx, 38, 174, moodW, 22, 11, 'rgba(242,153,74,0.16)');
-        txt(ctx, cc.moodIcon || '🙂', 50, 190, 12, '#ffd8a8', 700, 'center');
-        txt(ctx, cc.moodLabel, 62, 190, 12, '#ffd8a8', 700);
-      }
-      // телефон и оплата
-      var tagX = cc.moodLabel ? 38 + txtW(ctx, cc.moodLabel, 12, 700) + 46 : 38;
-      if (cc.phone) {
-        txt(ctx, '📱 ' + cc.phone, tagX, 190, 11, 'rgba(200,235,225,0.7)', 600);
-        tagX += txtW(ctx, '📱 ' + cc.phone, 11, 600) + 12;
-      }
-      if (cc.pay) {
-        txt(ctx, cc.pay, tagX, 190, 11, 'rgba(255,214,150,0.8)', 600);
+        txt(ctx, cc.moodIcon || '🙂', 50, 190, 12, '#8a5a24', 700, 'center');
+        txt(ctx, cc.moodLabel, 62, 190, 12, '#8a5a24', 700);
       }
       if (cc.code) {
-        txt(ctx, cc.masked ? 'код ••••' : 'код ' + cc.code, 38, 216, 15, '#ffd479', 700);
+        txt(ctx, cc.masked ? 'код ••••' : 'код ' + cc.code, 38, 216, 15, money, 700);
       } else {
         var kindName = { return: 'возврат', question: 'вопрос', resolve: 'претензия', 'fitting-back': 'из примерочной', late: 'опоздавший', courier: 'курьер', guest: 'гость из другого мира', shady: 'странный тип' }[cc.kind] || '';
-        if (kindName) txt(ctx, kindName, 38, 216, 13, 'rgba(255,236,214,0.65)', 600);
+        if (kindName) txt(ctx, kindName, 38, 216, 13, sub, 600);
       }
-      if (cc.parcels > 1) txt(ctx, cc.parcels + ' посылки', 230, 216, 12, '#9fd6c6', 700);
-      txt(ctx, 'ТЕРПЕНИЕ', 38, 237, 9, 'rgba(255,236,214,0.6)', 800);
-      var pc = cc.patience > 0.6 ? '#5aa877' : cc.patience > 0.3 ? '#f2c14a' : '#e4572e';
-      bar(ctx, 38, 244, 312, 9, cc.patience, pc, 'rgba(0,0,0,0.35)');
-    }
-
-    // очередь
-    if (o.queue) {
-      var qy = o.customer ? 278 : 116;
-      panel(ctx, 20, qy, 132, 38, { bg: 'rgba(28,20,16,0.8)', r: 14 });
-      txt(ctx, 'В ОЧЕРЕДИ: ' + o.queue, 38, qy + 25, 13, '#f7ead8', 700);
-    }
-
-    // сканер
-    if (o.scannerHeld !== undefined && !o.dialog) {
-      var sy2 = o.held ? 548 : 604;
-      panel(ctx, 20, sy2, 208, 32, { bg: o.scannerHeld ? 'rgba(40,80,60,0.85)' : 'rgba(28,20,16,0.75)', r: 12 });
-      ctx.beginPath();
-      ctx.arc(38, sy2 + 16, 5, 0, Math.PI * 2);
-      ctx.fillStyle = o.scannerHeld ? '#7fe0a0' : 'rgba(255,255,255,0.25)';
-      ctx.fill();
-      txt(ctx, o.scannerHeld ? 'СКАНЕР В РУКЕ' : 'СКАНЕР НА СТОЛЕ', 52, sy2 + 21, 12,
-        o.scannerHeld ? '#c9f5d8' : 'rgba(255,240,225,0.55)', 700);
+      if (cc.parcels > 1) txt(ctx, cc.parcels + ' посылки', 230, 216, 12, '#3f6f62', 700);
+      txt(ctx, 'ТЕРПЕНИЕ', 38, 237, 9, sub, 800);
+      var pc = cc.patience > 0.6 ? good : cc.patience > 0.3 ? '#b58a2a' : bad;
+      bar(ctx, 38, 244, 312, 9, cc.patience, pc, barBg);
     }
 
     // задачи смены
     if (o.objectives && o.objectives.length) {
       var ow = 322, oh = 34 + o.objectives.length * 30;
       var ox = W - ow - 20, oy = 108;
-      // плотная подложка и тень: панель читается как отдельное окно, а не как «дырка» в стене
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.45)';
-      ctx.shadowBlur = 24;
-      ctx.shadowOffsetY = 8;
-      fillRR(ctx, ox, oy, ow, oh, 16, 'rgba(26,18,14,0.97)');
-      ctx.restore();
-      strokeRR(ctx, ox, oy, ow, oh, 16, 'rgba(255,235,210,0.16)', 1.4);
-      txt(ctx, 'ЗАДАЧИ СМЕНЫ', ox + 18, oy + 24, 12, 'rgba(255,236,214,0.6)', 800);
+      hudNote(ctx, ox, oy, ow, oh, { r: 14 });
+      txt(ctx, 'ЗАДАЧИ СМЕНЫ', ox + 18, oy + 24, 12, sub, 800);
       o.objectives.forEach(function (ob, i) {
         var y = oy + 52 + i * 30;
         ctx.beginPath();
         ctx.arc(ox + 24, y - 5, 8, 0, Math.PI * 2);
-        ctx.fillStyle = ob.done ? P.green : 'rgba(255,255,255,0.14)';
+        ctx.fillStyle = ob.done ? '#5a8a52' : 'rgba(90,80,60,0.18)';
         ctx.fill();
         if (ob.done) {
           ctx.strokeStyle = '#fff';
@@ -5895,26 +6575,27 @@
           ctx.stroke();
         }
         var label = ob.progress && !ob.done ? ob.text + ' · ' + ob.progress : ob.text;
-        txt(ctx, label, ox + 42, y, 13, ob.done ? 'rgba(180,230,200,0.75)' : '#f7ead8', 600);
+        txt(ctx, label, ox + 42, y, 13, ob.done ? good : ink, 600);
       });
     }
 
     // удерживаемая посылка
     if (o.held && !o.dialog) {
-      panel(ctx, 20, 588, 280, 62, { bg: 'rgba(28,20,16,0.88)', r: 14 });
+      hudNote(ctx, 20, 588, 280, 62, { r: 13 });
       if (o.held.unpacked) drawCatalogItem(ctx, o.held.item, o.held.kind, 32, 596, 52, 52, { shadow: false });
       else drawParcel(ctx, 34, 598, 48, 44, { seed: 2 });
-      txt(ctx, o.held.unpacked ? 'Товар в руках:' : (o.held.onTable ? 'На столе:' : 'В руках:'), 94, 612, 11, 'rgba(255,236,214,0.6)', 700);
-      txt(ctx, o.held.code, 94, 634, 17, '#ffd479', 800);
+      txt(ctx, o.held.unpacked ? 'Товар в руках:' : (o.held.onTable ? 'На столе:' : 'В руках:'), 94, 612, 11, sub, 700);
+      txt(ctx, o.held.code, 94, 634, 17, money, 800);
       txt(ctx, o.held.unpacked ? o.held.item : o.held.scanned ? 'вскройте коробку' : (o.held.onTable ? 'нужно сканировать' : 'положите на стол'), 94, 648, 10,
-        o.held.unpacked ? '#8fe0a8' : o.held.scanned ? '#ffd479' : '#ffb27a', 600);
+        o.held.unpacked ? good : o.held.scanned ? money : warn, 600);
     }
 
     // подсказка
     if (o.hint && !o.dialog) {
       var hw = Math.min(860, txtW(ctx, o.hint, 14, 600) + 48);
-      panel(ctx, (W - hw) / 2, 676, hw, 36, { bg: 'rgba(28,20,16,0.82)', r: 18, border: 'rgba(255,235,210,0.12)' });
-      txt(ctx, o.hint, W / 2, 699, 14, '#f3e6d5', 600, 'center');
+      hw = Math.ceil(hw / 16) * 16;
+      hudNote(ctx, (W - hw) / 2, 676, hw, 36, { r: 17, shadow: 6 });
+      txt(ctx, o.hint, W / 2, 699, 14, ink, 600, 'center');
     }
   };
 
@@ -5951,24 +6632,27 @@
     o = o || {};
     var t = o.t || 0;
     var kind = o.kind || 'item';
-    var x = 268, y = 40, w = 744, h = 452;
+    var x = 700, y = 110, w = 520, h = 296;
     var rage = kind === 'rage';
     var accent = rage ? '#e4572e' : kind === 'tryon' ? '#ffd479' : '#8fd0c0';
 
     ctx.save();
-    // мягкое затемнение сцены, чтобы рамка читалась
-    ctx.fillStyle = 'rgba(8,5,4,0.38)';
+    // лёгкая тень под «фотографией», а не затемнение всего экрана
+    ctx.fillStyle = 'rgba(8,5,4,0.22)';
     ctx.fillRect(0, 0, 1280, 720);
 
-    // рамка
-    panel(ctx, x, y, w, h, {
-      bg: rage ? 'rgba(38,14,10,0.97)' : 'rgba(22,16,12,0.96)',
-      r: 22,
-      border: rage ? 'rgba(228,87,46,0.5)' : 'rgba(255,225,190,0.22)'
+    // бумажная рамка-полароид
+    paper(ctx, x, y, w, h, {
+      r: 14, step: 20, margin: false, torn: false, tape: true, shadow: 16, seed: 5.7
     });
 
-    var ix = x + 22, iy = y + 24, iw = w - 44, ih = h - 46;
-    var stageTop = iy + 58;
+    var ix = x + 18, iy = y + 18, iw = w - 36, ih = h - 36;
+    var stageTop = iy + 50;
+
+    // сценка внутри рамки — как фото, не вылезает за край
+    ctx.save();
+    rr(ctx, ix, stageTop, iw, ih - 50, 8);
+    ctx.clip();
 
     // цветной градиент сцены
     var g = ctx.createLinearGradient(0, iy, 0, iy + ih);
@@ -6106,7 +6790,8 @@
     ctx.fill();
 
     // покупатель
-    var ph = kind === 'duo' ? 300 : rage ? 348 : 322;
+    var stageH = ih - 50;
+    var ph = Math.min(kind === 'duo' ? 300 : rage ? 348 : 322, stageH * 0.92);
     var px = rage ? x + w * 0.66 : x + w * 0.58;
     var pgy = stageTop + ih - 52;
     var person = o.person || null;
@@ -6155,13 +6840,15 @@
         ctx.moveTo(ix + 120, stageTop + 32);
         ctx.lineTo(ix + 120, stageTop + 52);
         ctx.stroke();
-        drawCatalogItem(ctx, o.item.item, o.item.kind, ix + 82, stageTop + 54, 78, 78, { shadow: false });
+        drawCatalogItem(ctx, o.item.item, o.item.kind, ix + 82, stageTop + 54, 72, 72, { shadow: false });
       } else if (kind !== 'duo') {
-        drawCatalogItem(ctx, o.item.item, o.item.kind, x + 74, stageTop + ih - 250, 120, 120);
-        txt(ctx, '«' + o.item.item + '»', x + 134, stageTop + ih - 116, 14, 'rgba(255,236,210,0.8)', 700, 'center');
+        var itemSize = Math.min(108, stageH * 0.44);
+        var itemY = stageTop + stageH * 0.24;
+        drawCatalogItem(ctx, o.item.item, o.item.kind, x + 38, itemY, itemSize, itemSize);
+        txt(ctx, '«' + o.item.item + '»', x + 38 + itemSize / 2, itemY + itemSize + 16, 12, 'rgba(255,236,210,0.85)', 700, 'center');
       }
       if (kind === 'tryon') {
-        momentSparkles(ctx, px, pgy - ph * 0.55, 120, t, '#ffd479');
+        momentSparkles(ctx, px, pgy - ph * 0.55, 100, t, '#ffd479');
       }
     }
     if (rage) {
@@ -6173,21 +6860,13 @@
       ctx.restore();
     }
 
-    // заголовок и подпись
-    txt(ctx, (o.title || 'Выдача').toUpperCase(), x + w / 2, y + 34, 17, rage ? '#ffb27a' : '#ffc27a', 800, 'center');
-    if (o.subtitle) txt(ctx, o.subtitle, x + w / 2, y + 55, 12, 'rgba(255,236,214,0.6)', 600, 'center');
+    // конец клипа сценки
+    ctx.restore();
 
-    // уголки рамки
-    ctx.strokeStyle = rage ? 'rgba(255,120,80,0.6)' : 'rgba(255,214,150,0.4)';
-    ctx.lineWidth = 2;
-    [[x + 14, y + 14, 1, 1], [x + w - 14, y + 14, -1, 1], [x + 14, y + h - 14, 1, -1], [x + w - 14, y + h - 14, -1, -1]]
-      .forEach(function (c) {
-        ctx.beginPath();
-        ctx.moveTo(c[0], c[1] + 14 * c[3]);
-        ctx.lineTo(c[0], c[1]);
-        ctx.lineTo(c[0] + 14 * c[2], c[1]);
-        ctx.stroke();
-      });
+    // белая рамка фотографии и подпись на бумаге
+    strokeRR(ctx, ix, stageTop, iw, ih - 50, 8, 'rgba(120,95,70,0.38)', 2);
+    txt(ctx, (o.title || 'Выдача').toUpperCase(), x + w / 2, y + 34, 16, rage ? '#b8564a' : '#7a3b2e', 800, 'center');
+    if (o.subtitle) txt(ctx, o.subtitle, x + w / 2, y + 54, 11, 'rgba(70,82,92,0.65)', 600, 'center');
     ctx.restore();
   };
 

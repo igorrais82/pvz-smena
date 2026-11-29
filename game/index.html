@@ -26,6 +26,15 @@
     </div>
   </div>
 
+  <!-- Подсказка для телефона в портретной ориентации: игра задумана
+       горизонтальной, а браузер на Android не всегда блокирует поворот. -->
+  <div id="rotate-hint">
+    <div class="rotate-phone"></div>
+    <div class="rotate-title">Поверните телефон горизонтально</div>
+    <div class="rotate-sub">Так видно весь зал, очередь и кнопки — играть удобнее.</div>
+    <button id="rotate-continue">Играть как есть</button>
+  </div>
+
   <script src="src/core.js"></script>
   <script src="src/music.js"></script>
   <script src="src/pay.js"></script>
@@ -40,6 +49,16 @@
   <script src="src/scenes.js"></script>
   <script src="src/main.js"></script>
   <script>
+    // Портретная подсказка: после «Играть как есть» больше не мешает.
+    (function () {
+      var hint = document.getElementById('rotate-hint');
+      var btn = document.getElementById('rotate-continue');
+      if (hint && btn) btn.addEventListener('click', function () { hint.classList.add('off'); });
+      if (hint) hint.addEventListener('click', function (e) {
+        if (e.target === hint) hint.classList.add('off');
+      });
+    })();
+
     // Офлайн-режим для браузерной версии на GitHub Pages; на file:// и в APK не нужен.
     // localhost разрешён, чтобы проверять service worker локально.
     var swHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';

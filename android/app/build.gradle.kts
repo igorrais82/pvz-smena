@@ -16,6 +16,21 @@ android {
         versionName = "2.1.0"
     }
 
+    /* Два флавора:
+       offline — сборка без SDK, без сети (браузерная игра в WebView, заглушки моста);
+       rustore — Pay SDK + VK Ads. Требует интернета при сборке.
+       Собирать для магазина: assembleRustoreRelease (см. tools/build-android.js). */
+    flavorDimensions += "sdk"
+    productFlavors {
+        create("offline") {
+            dimension = "sdk"
+            isDefault = true
+        }
+        create("rustore") {
+            dimension = "sdk"
+        }
+    }
+
     val keystoreProps = rootProject.file("keystore.properties")
     signingConfigs {
         if (keystoreProps.exists()) {
@@ -48,4 +63,16 @@ android {
     packaging {
         resources.excludes += setOf("META-INF/*", "META-INF/**")
     }
+
+    buildFeatures {
+        buildConfig = false
+    }
+}
+
+dependencies {
+    // SDK подключаются только в флаворе rustore, чтобы offline-сборка
+    // по-прежнему работала без интернета.
+    "rustoreImplementation"(platform("ru.rustore.sdk:bom:2026.10.01"))
+    "rustoreImplementation"("ru.rustore.sdk:pay")
+    "rustoreImplementation"("com.my.target:mytarget-sdk:5.52.5")
 }

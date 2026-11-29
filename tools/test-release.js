@@ -88,11 +88,15 @@ check('витрина не может продать за рубли',
 /* Подключаем «нативный» мост: реклама и платежи работают */
 let adCb = null;
 let buyCb = null;
+let restored = false;
+let consent = null;
 global.PVZNative = {
   adsAvailable: () => 'true',
   billingAvailable: () => 'true',
   showRewarded: (id, tag) => { adCb = id; },
-  purchase: (id, json) => { buyCb = id; }
+  purchase: (id, json) => { buyCb = id; },
+  restorePurchases: () => { restored = true; },
+  setAdConsent: (v) => { consent = v; }
 };
 
 check('мост видит рекламу', PVZ.ads.available() === true);
@@ -106,7 +110,7 @@ PVZ.ads.onResult(adCb, 'completed', '');
 check('досмотренный ролик даёт награду', adResult && adResult.ok === true, JSON.stringify(adResult));
 
 let buyResult = null;
-PVZ.pay.buy({ sku: 'premium.starter', title: 'Стартовый набор', price: 249, currency: 'RUB' }, (res) => { buyResult = res; });
+PVZ.pay.buy({ sku: 'premium.adFree', title: 'Без рекламы навсегда', price: 249, currency: 'RUB' }, (res) => { buyResult = res; });
 check('покупка ушла в нативный мост', !!buyCb);
 PVZ.pay.onNativePurchase(buyCb, JSON.stringify({ status: 'success', purchaseId: 'p1' }));
 check('успешная покупка подтверждена', buyResult && buyResult.ok === true, JSON.stringify(buyResult));
@@ -115,6 +119,31 @@ let cancelResult = null;
 PVZ.pay.buy({ sku: 'premium.coins100', title: '100 монет', price: 99, currency: 'RUB' }, (res) => { cancelResult = res; });
 PVZ.pay.onNativePurchase(buyCb, JSON.stringify({ status: 'cancelled' }));
 check('отмена оплаты не выдаёт товар', cancelResult && cancelResult.ok === false && cancelResult.cancelled === true);
+
+/* Восстановление покупок: оплаченное не должно теряться при переустановке */
+PVZ.state.data.premium.owned = [];
+const restoreUi = { tab: 'donate', modal: null, ad: null, msg: '', msgT: 0 };
+PVZ.apps.premiumRestore(restoreUi);
+check('игра спрашивает у магазина список покупок', restored === true);
+PVZ.pay.onNativePurchases(JSON.stringify([
+  { productId: 'premium.adFree', purchaseId: 'p1', status: 'CONFIRMED', type: 'NON_CONSUMABLE' },
+  { productId: 'premium.coins100', purchaseId: 'p2', status: 'CONFIRMED', type: 'CONSUMABLE' },
+  { productId: 'premium.dev', purchaseId: 'p3', status: 'CONFIRMED', type: 'NON_CONSUMABLE' }
+]));
+check('неконсумируемый товар восстановлен', PVZ.state.premiumHas('adFree') === true && PVZ.state.premiumHas('dev') === true);
+check('монеты не восстанавливаются', (PVZ.state.premium().coins || 0) === 0, String(PVZ.state.premium().coins));
+check('срок Плюса не восстанавливается', PVZ.state.premiumHasPlus() === false);
+check('витрина сообщает о восстановлении', /Восстановлены покупки/.test(restoreUi.msg || ''), restoreUi.msg);
+
+/* Согласие на персонализацию рекламы: по умолчанию выключено */
+check('персональная реклама по умолчанию выключена', PVZ.ads.consent() === false);
+PVZ.ads.setConsent(true);
+check('согласие сохраняется в настройках', PVZ.ads.consent() === true);
+check('согласие уходит в нативный SDK', consent === 'true', String(consent));
+PVZ.ads.setConsent(false);
+check('отказ тоже доходит до SDK', consent === 'false', String(consent));
+PVZ.ads.applyConsent();
+check('согласие применяется при старте', consent === 'false', String(consent));
 
 if (errors.length) {
   console.log('FAILED (' + errors.length + '):');

@@ -8,15 +8,8 @@ import android.webkit.JavascriptInterface;
  * Игра ищет ровно этот объект: window.PVZNative.
  * JS-сторона: game/src/ads.js (PVZ.ads) и game/src/pay.js (PVZ.pay).
  *
- * Как только в проект добавлен SDK рекламы или RuStore Pay SDK, достаточно
- * переопределить методы хоста (MainActivity):
- *   isAdsAvailable()      → true, когда реклама инициализирована;
- *   showRewarded(id, tag) → показ ролика, по завершении вызвать host.adResult(...);
- *   isBillingAvailable()  → true, когда Pay SDK готов;
- *   purchase(id, json)    → запуск покупки, по завершении host.billingResult(...).
- *
- * Пока SDK нет, методы честно возвращают «не подключено» — игра не выдаёт
- * платные товары и не начисляет монеты за несуществующий ролик.
+ * Платежи и реклама реализованы в PaySdk / AdSdk, которые различаются
+ * по флаворам (offline — заглушки, rustore — Pay SDK и VK Ads).
  */
 public class PvzBridge {
 
@@ -49,6 +42,18 @@ public class PvzBridge {
     @JavascriptInterface
     public void purchase(String id, String json) {
         host.purchase(id, json);
+    }
+
+    /** Восстановление покупок: ответ придёт в PVZ.pay.onNativePurchases. */
+    @JavascriptInterface
+    public void restorePurchases() {
+        host.restorePurchases();
+    }
+
+    /** Согласие на персонализированную рекламу: "true" | "false". */
+    @JavascriptInterface
+    public void setAdConsent(String value) {
+        host.setAdConsent(value);
     }
 
     @JavascriptInterface

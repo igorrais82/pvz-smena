@@ -257,6 +257,59 @@
     });
   };
 
+  /* ---------------- восстановление покупок ---------------- */
+  /* Правила магазина: неконсумируемые товары игрок покупает один раз и должен
+     получать их снова после переустановки игры. Если хранить только
+     localStorage, переустановка = потеря оплаченного, а это уже нарушение прав
+     потребителя. Поэтому при открытии витрины игра спрашивает у нативного слоя
+     список купленного (PaySdk.restore → getPurchases) и доначисляет недостающее.
+
+     Расходуемые товары (монеты, Плюс на срок) восстанавливать нельзя: они уже
+     потрачены, повторная выдача была бы бесплатным товаром. */
+
+  var restoreCb = null;
+  var restoreCache = null;
+
+  /* Ответ нативного слоя: JSON-массив [{productId, purchaseId, status, type}] */
+  pay.onNativePurchases = function (raw) {
+    var list = raw;
+    if (typeof raw === 'string') {
+      try { list = JSON.parse(raw); } catch (e) { list = []; }
+    }
+    if (!(list instanceof Array)) list = [];
+    restoreCache = list;
+    var cb = restoreCb;
+    restoreCb = null;
+    if (cb) cb(list);
+  };
+
+  /* Спросить у магазина, что уже куплено. cb(list) — один раз, даже при ошибке. */
+  pay.restoreNative = function (cb) {
+    var done = typeof cb === 'function' ? cb : function () {};
+    var b = nativeBridge();
+    if (!b || typeof b.restorePurchases !== 'function') {
+      done(restoreCache || []);
+      return false;
+    }
+    if (restoreCb) { restoreCb = function () {}; }
+    restoreCb = done;
+    try {
+      b.restorePurchases();
+    } catch (e) {
+      restoreCb = null;
+      done(restoreCache || []);
+      return false;
+    }
+    setTimeout(function () {
+      if (!restoreCb) return;
+      restoreCb = null;
+      done(restoreCache || []);
+    }, 15000);
+    return true;
+  };
+
+  pay.lastPurchases = function () { return restoreCache || []; };
+
   /* Единая точка покупки. done({ok, demo?, pending?, cancelled?, error?}) */
   pay.buy = function (order, done) {
     var cb = typeof done === 'function' ? done : function () {};

@@ -170,12 +170,11 @@
     st.customer = null;
     now().debug.laptop();
     st.laptop.mode = 'premium';
-    st.laptop.premium.tab = mode === 'premiumitems' ? 'items' : mode === 'premiumcoins' ? 'coins' : 'bundles';
+    st.laptop.premium.tab = mode === 'premiumitems' ? 'rewards' : mode === 'premiumcoins' ? 'coins' : 'donate';
     PVZ.state.premiumCoins(420);
-    PVZ.state.data.premium.plusUntil = Date.now() + 12 * 86400000;
     if (mode === 'premiumbuy') {
-      st.laptop.premium.tab = 'items';
-      st.laptop.premium.modal = { type: 'buy', id: 'catSkins' };
+      st.laptop.premium.tab = 'donate';
+      st.laptop.premium.modal = { type: 'buy', id: 'skinPack' };
     }
   } else if (mode === 'conseq') {
     S.data.day = 3;

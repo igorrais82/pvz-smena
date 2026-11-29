@@ -15,6 +15,7 @@
     paused: false,
     trans: null,
     pauseBtns: [],
+    perf: { acc: 0, n: 0, low: false },
     last: 0
   });
 
@@ -28,7 +29,13 @@
   function setupResolution() {
     var canvas = G.canvas;
     var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    var scale = dpr >= 2 ? 1.25 : 1;
+    var ua = navigator.userAgent || '';
+    var lowPower = /Android/i.test(ua) && ((navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 4) <= 3);
+    PVZ.lowPower = lowPower;
+    if (PVZ.art) PVZ.art.lowPower = lowPower;
+    G.mobile = /Android|iPhone|iPad|Mobile/i.test(ua);
+    // на слабом Android не рендерим лишние пиксели: 1280×720 и так растягивается на экран
+    var scale = lowPower ? 1 : (dpr >= 2 ? 1.25 : 1);
     G.scale = scale;
     canvas.width = Math.round(1280 * scale);
     canvas.height = Math.round(720 * scale);
@@ -83,9 +90,11 @@
     if (G.paused) {
       PVZ.audio.ui();
       G.pauseBtns = [
-        { id: 'resume', rect: { x: 490, y: 288, w: 300, h: 58 }, label: 'Продолжить' },
-        { id: 'sound', rect: { x: 490, y: 360, w: 300, h: 50 }, label: (PVZ.state.data && PVZ.state.data.settings.sound) ? 'Звук: вкл' : 'Звук: выкл' },
-        { id: 'menu', rect: { x: 490, y: 424, w: 300, h: 50 }, label: 'Сохранить и в меню' }
+        { id: 'resume', rect: { x: 490, y: 262, w: 300, h: 56 }, label: 'Продолжить' },
+        { id: 'sound', rect: { x: 490, y: 326, w: 300, h: 46 }, label: (PVZ.state.data && PVZ.state.data.settings.sound) ? 'Звук: вкл' : 'Звук: выкл' },
+        { id: 'diff', rect: { x: 490, y: 380, w: 300, h: 46 }, label: 'Режим: ' + (PVZ.state.isCalm() ? 'спокойный' : 'обычный') },
+        { id: 'ads', rect: { x: 490, y: 434, w: 300, h: 46 }, label: (PVZ.ads && PVZ.ads.consent && PVZ.ads.consent()) ? 'Реклама: персональная' : 'Реклама: обезличенная' },
+        { id: 'menu', rect: { x: 490, y: 488, w: 300, h: 46 }, label: 'Сохранить и в меню' }
       ];
       G.persist();
     }
@@ -94,6 +103,10 @@
   /* кнопка "Назад" на Android */
   G.onAndroidBack = function () {
     if (G.paused) { G.paused = false; return 'resume'; }
+    if (G.scene && G.scene.isCollection) {
+      G.goto(PVZ.scenes.menu());
+      return 'back';
+    }
     if (G.scene && G.scene.isMenu) return 'exit';
     G.togglePause();
     return 'paused';
@@ -103,13 +116,15 @@
     ctx.save();
     ctx.fillStyle = 'rgba(8,5,4,0.72)';
     ctx.fillRect(0, 0, 1280, 720);
-    PVZ.art.panel(ctx, 400, 188, 480, 392, { bg: 'rgba(34,24,19,0.98)', r: 22, border: 'rgba(255,220,180,0.18)' });
-    PVZ.art.txt(ctx, 'ПАУЗА', 640, 252, 34, '#ffd8a8', 800, 'center');
+    PVZ.art.paper(ctx, 400, 168, 480, 430, {
+      r: 8, step: 24, marginX: 52, tape: true, torn: true, seed: 2.4
+    });
+    PVZ.art.txt(ctx, 'ПАУЗА', 640, 232, 34, '#7a3b2e', 800, 'center');
     G.pauseBtns.forEach(function (b) {
       var hov = U.hit(b.rect, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
-      PVZ.art.button(ctx, b.rect, b.label, { hover: hov, size: 20 });
+      PVZ.art.button(ctx, b.rect, b.label, { hover: hov, size: 20, paper: true });
     });
-    PVZ.art.txt(ctx, 'Смена сохраняется автоматически', 640, 540, 14, 'rgba(255,240,220,0.45)', 600, 'center');
+    PVZ.art.txt(ctx, 'Смена сохраняется автоматически — можно закрыть игру', 640, 566, 13, 'rgba(70,82,92,0.65)', 600, 'center');
     ctx.restore();
   };
 
@@ -128,6 +143,15 @@
           PVZ.audio.muted = !PVZ.state.data.settings.sound;
           b.label = PVZ.state.data.settings.sound ? 'Звук: вкл' : 'Звук: выкл';
           G.persist();
+        } else if (b.id === 'diff') {
+          PVZ.state.data.settings.difficulty = PVZ.state.isCalm() ? 'normal' : 'calm';
+          b.label = 'Режим: ' + (PVZ.state.isCalm() ? 'спокойный' : 'обычный');
+          G.persist();
+        } else if (b.id === 'ads') {
+          if (PVZ.ads && PVZ.ads.setConsent) {
+            PVZ.ads.setConsent(!PVZ.ads.consent());
+            b.label = PVZ.ads.consent() ? 'Реклама: персональная' : 'Реклама: обезличенная';
+          }
         }
         return;
       }
@@ -135,9 +159,32 @@
   };
 
   function loop(ts) {
-    var dt = G.last ? Math.min(0.05, (ts - G.last) / 1000) : 0.016;
+    var rawDt = G.last ? Math.max(0, (ts - G.last) / 1000) : 0.016;
+    var dt = Math.min(0.05, rawDt);
     G.last = ts;
     G.t += dt;
+
+    // адаптивное качество: если мобильник не тянет, убираем лишние эффекты
+    if (!G.perf.low && G.mobile && PVZ.art && !PVZ.art.lowPower) {
+      G.perf.acc += Math.min(0.2, rawDt);
+      G.perf.n++;
+      if (G.perf.acc >= 3.5) {
+        var fps = G.perf.n / G.perf.acc;
+        G.perf.acc = 0;
+        G.perf.n = 0;
+        if (fps < 45) {
+          G.perf.low = true;
+          PVZ.art.lowPower = true;
+          if (G.scale > 1) {
+            G.scale = 1;
+            G.canvas.width = 1280;
+            G.canvas.height = 720;
+            G.ctx.setTransform(1, 0, 0, 1, 0, 0);
+            G.ctx.imageSmoothingEnabled = true;
+          }
+        }
+      }
+    }
 
     // переход между сценами — мягкое затухание
     if (G.trans) {
@@ -257,6 +304,8 @@
       PVZ.state.data = PVZ.state.fresh();
     }
     PVZ.state.data.settings.sound = !PVZ.audio.muted;
+    // согласие на персонализацию рекламы — в нативный SDK до первого ролика
+    try { if (PVZ.ads && PVZ.ads.applyConsent) PVZ.ads.applyConsent(); } catch (e) { /* рекламы может не быть */ }
     // громкость и тема фона из приложения «Радио ПВЗ»
     try {
       if (PVZ.state.hasApp('radio')) {

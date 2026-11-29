@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Идентификаторы для сборки rustore. ЗАМЕНИТЕ три значения ниже.
+
+  1) CONSOLE_APPLICATION_ID — номер приложения в консоли RuStore.
+     Откройте console.rustore.ru → Приложения → ваша игра. В адресной строке
+     будет console.rustore.ru/apps/123456/versions — нужен только 123456.
+
+  2) APP_SCHEME — схема возврата из банковского приложения (СБП, SberPay).
+     Только латиница, цифры, точки и дефис, например:
+     ru.igorrais82.pvz.rustore.scheme
+     Значение должно совпадать с тем, что придёт из платёжного экрана, иначе
+     после оплаты игра не вернётся в пункт выдачи.
+
+  3) VK_REWARDED_SLOT_ID — числовой ID рекламного места «видео с вознаграждением»
+     из кабинета VK Ads (ads.vk.ru → Приложения → ваша игра → Рекламные места).
+
+  Пока значения — плейсхолдеры, игра считает платежи и рекламу неподключёнными
+  и честно пишет об этом игроку, поэтому собрать APK можно и до регистрации.
+-->
+<resources>
+    <string name="CONSOLE_APPLICATION_ID" translatable="false">000000</string>
+    <string name="APP_SCHEME" translatable="false">ru.igorrais82.pvz.rustore.scheme</string>
+    <string name="VK_REWARDED_SLOT_ID" translatable="false">000000</string>
+</resources>

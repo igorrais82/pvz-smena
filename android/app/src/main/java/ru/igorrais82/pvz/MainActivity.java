@@ -25,6 +25,9 @@ import org.json.JSONObject;
  * Тонкая WebView-обёртка вокруг игры «ПВЗ: Смена».
  * Игра — статический офлайн-сайт в assets/game, поэтому контейнеру нужны только
  * JavaScript, DOM Storage (сохранения), звук без жеста и проброс кнопки «Назад».
+ *
+ * Платежи и реклама вынесены в PaySdk и AdSdk: у флавора offline это заглушки,
+ * у флавора rustore — RuStore Pay SDK и VK Ads. Здесь только связка с JS.
  */
 public class MainActivity extends Activity {
 
@@ -76,32 +79,58 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl(START_URL);
         hideSystemUi();
+
+        PaySdk.init(this);
+        AdSdk.init(this);
+        // возврат из банковского приложения после оплаты по deeplink
+        if (savedInstanceState == null) PaySdk.proceedIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        PaySdk.proceedIntent(intent);
     }
 
     /* ---------------- реклама, платежи, вибрация ---------------- */
-    /* Пока SDK не подключён, оба флага false: игра честно пишет
-       «реклама недоступна» и не показывает покупки за рубли.
-       Инструкция и готовый код — в RELEASE-RUSTORE.md. */
-
-    private boolean adsReady = false;
-    private boolean billingReady = false;
 
     public boolean isAdsAvailable() {
-        return adsReady;
+        return AdSdk.isAvailable();
     }
 
     public boolean isBillingAvailable() {
-        return billingReady;
+        return PaySdk.isAvailable();
     }
 
-    /** Показ rewarded-ролика. Замените тело на вызов вашего SDK. */
-    public void showRewarded(String id, String tag) {
-        adResult(id, "error", "Рекламный SDK не подключён");
+    /** Показ rewarded-ролика; ответ уходит в PVZ.ads.onResult. */
+    public void showRewarded(final String id, String tag) {
+        AdSdk.show(tag, (status, error) -> adResult(id, status, error));
     }
 
-    /** Запуск покупки. Замените тело на вызов RuStore Pay SDK. */
-    public void purchase(String id, String json) {
-        billingResult(id, "{\"status\":\"error\",\"error\":\"Платежи не подключены\"}");
+    /** Запуск покупки; ответ уходит в PVZ.pay.onNativePurchase. */
+    public void purchase(final String id, String json) {
+        String sku = "";
+        try {
+            sku = new JSONObject(json == null ? "{}" : json).optString("productId", "");
+        } catch (Exception ignored) {
+        }
+        if (sku.isEmpty()) {
+            billingResult(id, "{\"status\":\"error\",\"error\":\"Товар не выбран\"}");
+            return;
+        }
+        PaySdk.purchase(sku, result -> billingResult(id, result));
+    }
+
+    /** Список купленного — в PVZ.pay.onNativePurchases. */
+    public void restorePurchases() {
+        PaySdk.restore(json -> evalJs("window.PVZ&&PVZ.pay&&PVZ.pay.onNativePurchases(" +
+                JSONObject.quote(json == null ? "[]" : json) + ")"));
+    }
+
+    /** Согласие на персонализированную рекламу из игры. */
+    public void setAdConsent(String value) {
+        AdSdk.setConsent("true".equals(String.valueOf(value)));
     }
 
     /** Результат ролика: status = completed | skipped | error. */

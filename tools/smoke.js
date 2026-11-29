@@ -112,6 +112,7 @@ step(PVZ.scenes.menu(), 5);
 
 // --- новая игра, утро
 PVZ.state.newGame();
+PVZ.state.data.settings.quickStart = false; // тест проверяет полное утро и перетаскивание
 silenceStories();
 let s = PVZ.scenes.shift({ day: 1, phase: 'morning' });
 PVZ.game.setScene(s);
@@ -189,7 +190,8 @@ if (free2) {
   check('посылка переставлена', supply.cell === free2.id, 'cell=' + supply.cell);
 }
 
-// --- провал по рейтингу посреди смены
+// --- провал по рейтингу посреди смены (обычный режим: порог 3,00)
+PVZ.state.data.settings.difficulty = 'normal';
 PVZ.state.data.rating = 2.9;
 step(s, 2);
 check('сцена провала запущена', PVZ.game.trans && PVZ.game.trans.s && typeof PVZ.game.trans.s.onTap === 'function');
@@ -864,15 +866,14 @@ if (qc) {
   qc.castId = null;
   qc.castBeat = null;
 }
-step(talkScene, 4);
-talkScene.onTap(600, 290);
-check('диалог вопроса открылся', !!tst.dlg);
-const qLen = tst.dlg ? tst.dlg.choices.length : 0;
-check('в диалоге есть вариант «поболтать»', qLen >= 3, 'choices=' + qLen);
-tapDlg(talkScene, qLen - 1);
-check('разговор начался с темы клиента', !!(tst.dlg && qc.talkTopic && tst.dlg.text === qc.talkTopic.open));
+step(talkScene, 300);
+check('покупатель сам начал разговор', !!(tst.dlg && qc.talkTopic && tst.dlg.text === PVZ.sys.genderText(qc.talkTopic.open, qc.female)),
+  tst.dlg && tst.dlg.text);
+check('в авторазговоре есть выход к работе', !!(tst.dlg && tst.dlg.choices.some((ch) => /по делу|к работе/i.test(ch.label))),
+  tst.dlg && tst.dlg.choices.length);
 tapDlg(talkScene, 0);
-check('второй круг разговора', !!(tst.dlg && tst.dlg.text === qc.talkTopic.steps[0].choices[0].reply));
+check('второй круг разговора', !!(tst.dlg && tst.dlg.text === PVZ.sys.genderText(qc.talkTopic.steps[0].choices[0].reply, qc.female)),
+  tst.dlg && tst.dlg.text);
 tapDlg(talkScene, 0);
 check('разговор дошёл до финала', !!tst.dlg);
 tapDlg(talkScene, 0);
@@ -937,7 +938,7 @@ check('новый разговор в мессенджере каждый ден
 PVZ.state.newGame();
 silenceStories();
 const CH = PVZ.cast.CHARS;
-check('постоянных персонажей не меньше двенадцати', CH.length >= 12, 'chars=' + CH.length);
+check('постоянных персонажей не меньше пятнадцати', CH.length >= 15, 'chars=' + CH.length);
 check('есть и хорошие, и плохие', CH.some((c) => c.align === 'good') && CH.some((c) => c.align === 'bad'));
 check('у каждого по три личные истории', CH.every((c) => c.beats.length >= 3), JSON.stringify(CH.map((c) => c.id + ':' + c.beats.length)));
 check('в каждой истории есть выбор, ответы и финал', CH.every((c) => c.beats.every((b) =>
@@ -947,6 +948,13 @@ check('у каждого есть лицо, роль и бытовые репл�
 check('на первой смене знакомых немного', CH.filter((c) => (c.fromDay || 1) <= 1).length <= 6,
   'day1=' + CH.filter((c) => (c.fromDay || 1) <= 1).length);
 check('к пятой смене в районе уже много людей', CH.filter((c) => (c.fromDay || 1) <= 5).length >= 11);
+const castMoodIds = PVZ.sys.MOODS.map((m) => m.id);
+check('новые характеры покупателей на месте', ['student', 'courier', 'night', 'diy'].every((id) => castMoodIds.indexOf(id) >= 0), castMoodIds.join(','));
+check('речь покупателя подстраивается под пол',
+  PVZ.sys.genderText('Я подумал и сказал.', true) === 'Я подумала и сказала.' &&
+  PVZ.sys.genderText('Я подумала и сказала.', false) === 'Я подумал и сказал.' &&
+  PVZ.sys.genderText('Я сам открыл!', true) === 'Я сама открыла!',
+  PVZ.sys.genderText('Я подумал и сказал.', true));
 
 const castScene = PVZ.scenes.shift({ day: 3, phase: 'day' });
 PVZ.game.trans = null;
@@ -955,7 +963,7 @@ const cst = castScene.debug.st;
 cst.shiftOpen = true; cst.doorOpen = true; cst.lightsOn = true; cst.clock = 12 * 60;
 cst.queue.length = 0; cst.customer = null;
 const cstBeat = castScene.debug.castTalk('marina');
-check('личная история открылась у стойки', !!cstBeat && !!cst.dlg && cst.dlg.text === cstBeat.open,
+check('личная история открылась у стойки', !!cstBeat && !!cst.dlg && cst.dlg.text === PVZ.sys.genderText(cstBeat.open, true),
   cst.dlg && cst.dlg.text);
 const beatsBefore = PVZ.cast.beatsDone('marina').length;
 let castGuard = 0;
@@ -977,6 +985,17 @@ const referred = cst.queue[cst.queue.length - 1];
 check('по рекомендации пришёл человек', !!referred && referred.referredBy === 'Марина', referred && referred.referredBy);
 check('у пришедшего есть своя история', !!(referred && PVZ.cast.byId(referred.castId)), referred && referred.castId);
 check('рекомендация учтена в статистике', PVZ.cast.refs('marina') >= 1 && PVZ.cast.totalRefs() >= 1);
+
+// коллекция посетителей: карточки, карточка знакомого и закрытие
+const collScene = PVZ.scenes.collection();
+PVZ.game.trans = null;
+PVZ.game.setScene(collScene);
+step(collScene, 3);
+check('коллекция посетителей открылась', !!collScene.isCollection);
+collScene.onTap(640, 300);
+step(collScene, 2);
+collScene.onKey('Escape');
+step(collScene, 2);
 
 // плохой персонаж оставляет после себя «подарок»
 PVZ.state.data.suspicious.boxes.length = 0;
@@ -1178,9 +1197,10 @@ PVZ.input.down = false;
   check('щиток: все автоматы включены', q.done && q.success);
 }
 
-// --- терпение не останавливается в QTE и ноутбуке
+// --- терпение не останавливается в QTE и ноутбуке (обычный режим)
 {
   PVZ.state.newGame();
+  PVZ.state.data.settings.difficulty = 'normal';
   silenceStories();
   PVZ.state.data.apps = ['appstore', 'phone', 'terminal', 'market', 'reviews'];
   PVZ.state.data.tutorialSeen = true;
@@ -1438,10 +1458,163 @@ PVZ.input.down = false;
   });
 }
 
-// --- итог
+// --- доступный вход: спокойный режим и быстрый старт
+{
+  // Быстрый старт первого дня: зал готов, обучение — только выдача
+  PVZ.state.newGame();
+  PVZ.state.data.settings.quickStart = true;
+  PVZ.state.data.settings.difficulty = 'calm';
+  PVZ.state.data.tutorialSeen = false;
+  const quickScene = PVZ.scenes.shift({ day: 1, phase: 'morning' });
+  PVZ.game.trans = null;
+  PVZ.game.setScene(quickScene);
+  const qst = quickScene.debug.st;
+  check('быстрый старт: смена открыта', qst.phase === 'day' && qst.shiftOpen && qst.lightsOn && qst.doorOpen);
+  check('быстрый старт: приложения установлены', PVZ.apps.coreReady());
+  check('быстрый старт: поставка уже на полках', qst.orders.filter((o) => o.state === 'new').length === 0 && qst.stats.received > 0);
+  check('быстрый старт: короткое обучение выдаче', !!(qst.tut && qst.tut.on && qst.tut.quick && qst.tut.steps.length === 5), qst.tut && qst.tut.steps.length);
+  step(quickScene, 300);
+  check('быстрый старт: первый покупатель уже пришёл', !!(qst.customer || qst.queue.length), 'queue=' + qst.queue.length);
+
+  // Спокойный режим: порог 2,50, мягкое терпение и пауза в мини-играх
+  PVZ.state.newGame();
+  PVZ.state.data.settings.quickStart = false;
+  PVZ.state.data.settings.difficulty = 'calm';
+  PVZ.state.data.tutorialSeen = true;
+  silenceStories();
+  const calmScene = PVZ.scenes.shift({ day: 3, phase: 'day' });
+  PVZ.game.trans = null;
+  PVZ.game.setScene(calmScene);
+  const cst = calmScene.debug.st;
+  cst.phase = 'day'; cst.shiftOpen = true; cst.doorOpen = true; cst.lightsOn = true;
+  cst.queue.length = 0; cst.customer = null; cst.nextT = 999;
+  check('спокойный режим: порог закрытия 2,50', PVZ.state.ratingFail() === 2.5);
+  check('спокойный режим: терпение падает медленнее', PVZ.state.patienceFactor() < 1);
+  const calmCustomer = PVZ.sys.makeCustomer({ expr: 'neutral' });
+  calmCustomer.kind = 'pickup'; calmCustomer.state = 'atCounter'; calmCustomer.talon = 1; calmCustomer.orderIds = [];
+  calmCustomer.moving = false; calmCustomer.arrived = true; calmCustomer.arrivedT = 1; calmCustomer.enterAlpha = 1;
+  calmCustomer.patience = 0.8; calmCustomer.patienceRate = 0.05;
+  cst.customer = calmCustomer;
+  cst.qte = new PVZ.sys.QTE({ type: 'rapid', title: 'x', customer: calmCustomer });
+  const calmBefore = calmCustomer.patience;
+  step(calmScene, 60);
+  check('спокойный режим: QTE не съедает терпение', calmCustomer.patience >= calmBefore - 1e-9, 'было ' + calmBefore + ', стало ' + calmCustomer.patience);
+  cst.qte = null;
+
+  PVZ.state.data.settings.difficulty = 'normal';
+  check('обычный режим: порог закрытия 3,00', PVZ.state.ratingFail() === PVZ.balance.ratingFail);
+  check('обычный режим: терпение как раньше', PVZ.state.patienceFactor() === 1);
+}
+
+// --- допродажа пакета: одна попытка за визит, без дюпа денег
+{
+  PVZ.state.newGame();
+  silenceStories();
+  PVZ.state.data.apps = ['appstore', 'phone', 'terminal', 'market', 'reviews'];
+  PVZ.state.data.tutorialSeen = true;
+  const bagScene = PVZ.scenes.shift({ day: 3, phase: 'day' });
+  PVZ.game.trans = null;
+  PVZ.game.setScene(bagScene);
+  const bst = bagScene.debug.st;
+  bst.phase = 'day'; bst.shiftOpen = true; bst.doorOpen = true; bst.lightsOn = true;
+  bst.clock = 13 * 60; bst.queue.length = 0; bst.customer = null;
+  bst.spawnT = 999; bst.eventT = 999;
+  const bagOrder = PVZ.sys.makeOrder({
+    state: 'stored', cell: 'A-1-1', day: 3,
+    item: { name: 'Футболка', kind: 'clothes', size: 'M', price: 990 }
+  });
+  bst.orders.push(bagOrder);
+  bagScene.debug.spawn('pickup');
+  const bagC = bst.queue[bst.queue.length - 1];
+  bagC.orderIds = [bagOrder.id]; bagC.code = bagOrder.code; bagC.item = bagOrder.item;
+  bagC.parcels = 1; bagC.codSum = 0; bagC.docs = false; bagC.autoTalked = true;
+  bst.queue = [bagC]; bst.customer = null; bst.nextT = 0;
+  step(bagScene, 4);
+  if (bst.customer) {
+    bst.customer.vx = 625; bst.customer.vgy = 800; bst.customer.vh = 580 * (bst.customer.height || 1);
+    bst.customer.moving = false; bst.customer.arrived = true; bst.customer.arrivedT = 1;
+    bst.held = {
+      id: bagOrder.id, code: bagOrder.code, item: bagOrder.item, kind: bagOrder.kind,
+      scanned: true, onTable: true, unpacked: true, placeT: 1
+    };
+    bagScene.onTap(620, 300);
+    let bagIdx = -1;
+    if (bst.dlg) bst.dlg.choices.forEach((ch, i) => { if (/пакет/i.test(ch.label)) bagIdx = i; });
+    check('в выдаче есть пакет за 30 ₽', bagIdx >= 0, bst.dlg ? bst.dlg.choices.length : 'no dlg');
+    if (bagIdx >= 0) {
+      const moneyBefore = PVZ.state.data.money;
+      tapChoice(bagScene, bagIdx);
+      step(bagScene, 2);
+      const delta = PVZ.state.data.money - moneyBefore;
+      check('пакет не дюпает деньги', delta >= 0 && delta <= 30, 'delta=' + delta);
+      let bagAgain = false;
+      if (bst.dlg) bst.dlg.choices.forEach((ch) => { if (/пакет/i.test(ch.label)) bagAgain = true; });
+      check('пакет предлагается один раз за визит', !bagAgain);
+    }
+  }
+}
+
+// --- уходящие покупатели плавно исчезают, а не пропадают
+{
+  PVZ.state.newGame();
+  const fadeScene = PVZ.scenes.shift({ day: 2, phase: 'day' });
+  PVZ.game.trans = null;
+  PVZ.game.setScene(fadeScene);
+  const fst = fadeScene.debug.st;
+  fst.phase = 'day'; fst.shiftOpen = true; fst.doorOpen = true; fst.lightsOn = true;
+  fst.queue.length = 0; fst.customer = null; fst.spawnT = 999; fst.eventT = 999;
+  const ghost = PVZ.sys.makeCustomer({ female: false });
+  ghost.vx = 625; ghost.vgy = 800; ghost.vh = 580;
+  fst.leavers.push({ person: ghost, vx: ghost.vx, vgy: ghost.vgy, vh: ghost.vh, t: 0 });
+  step(fadeScene, 110);
+  check('уходящий покупатель плавно затухает', fst.leavers.length === 0 || fst.leavers[0].alpha < 0.9,
+    fst.leavers.length ? 'alpha=' + fst.leavers[0].alpha : 'removed');
+}
+
+// --- донат: три раздела, постоянные покупки и урезанные награды
+{
+  const P = PVZ.apps;
+  check('донат разделён на три полки', P.PREMIUM_TABS.map((t) => t.id).join(',') === 'donate,rewards,coins');
+  check('постоянный донат на месте', ['adFree', 'dev', 'catChaos', 'zombie', 'skinPack'].every((id) => {
+    const it = P.premiumItem(id);
+    return it && it.tab === 'donate' && it.rub > 0 && !it.coins;
+  }));
+  check('награды урезаны и не продаются за рубли', ['dev10', 'catChaosTrial', 'zombieTrial', 'skinTrial'].every((id) => {
+    const it = P.premiumItem(id);
+    return it && it.tab === 'rewards' && it.coins > 0 && it.ad && !it.rub && it.repeat;
+  }));
+  check('убирания рекламы нет в наградах', P.PREMIUM_ITEMS.every((it) => it.tab !== 'rewards' || it.id !== 'adFree'));
+
+  PVZ.state.newGame();
+  PVZ.state.premiumCoins(1000);
+  const before = PVZ.state.premium().coins;
+  const devRes = P.premiumBuy('dev10', 'coins', null);
+  check('Песочница на 10 минут покупается за монеты', devRes.ok && PVZ.state.premium().coins === before - P.premiumCoins(P.premiumItem('dev10')) &&
+    PVZ.state.premium().temp.devUntil > Date.now(), JSON.stringify(devRes));
+  const modeRes = P.premiumBuy('catChaosTrial', 'coins', null);
+  check('режимы пока со статусом «скоро»', P.premiumItem('catChaos').soon && P.premiumItem('zombie').soon &&
+    P.premiumItem('catChaosTrial').soon && P.premiumItem('zombieTrial').soon && modeRes.ok === false,
+    JSON.stringify(modeRes));
+  const skinRes = P.premiumBuy('skinTrial', 'coins', null);
+  check('пробный пак скинов неполный', skinRes.ok && PVZ.state.skinAccess() && !PVZ.state.skinFull());
+  check('пробные скины меняют покупателей, но не предметы',
+    PVZ.state.skinChoice('customers') !== 'standard' && PVZ.state.skinChoice('items') === 'standard');
+  PVZ.state.premiumMark('skinPack');
+  check('полный пак скинов открывается навсегда', PVZ.state.skinFull() && PVZ.state.catSkinsAccess());
+  PVZ.state.setSkin('customers', 'neon');
+  PVZ.state.setSkin('items', 'gold');
+  PVZ.state.setSkin('cat', 'siam');
+  check('скины выбираются для всех категорий',
+    PVZ.state.skinChoice('customers') === 'neon' &&
+    PVZ.state.skinChoice('items') === 'gold' &&
+    PVZ.state.skinChoice('cat') === 'siam',
+    [PVZ.state.skinChoice('customers'), PVZ.state.skinChoice('items'), PVZ.state.skinChoice('cat')].join(','));
+}
+
 if (errors.length) {
   console.log('FAILED (' + errors.length + '):');
-  errors.slice(0, 12).forEach((e) => console.log(' - ' + e));
+  errors.slice(0, 14).forEach((e) => console.log(' - ' + e));
   process.exit(1);
 }
-console.log('OK: сцены, живой рейтинг, подписи без цифр, отложенные последствия, бесконечный режим, сюжет мафии (куратор, ящик, услуга, улики, 5 концов), события дня, финал, магазин, Banana store, кот, живые покупатели, сюжетные знакомые, мессенджер с выбором ответов, двенадцать постоянных персонажей с личными историями, рекомендации, кривая толпы, забытые посылки, живые выдачи с примеркой и девять особых гостей смен работают');
+console.log('OK: сцены, живой рейтинг, подписи без цифр, отложенные последствия, бесконечный режим, сюжет мафии (куратор, ящик, услуга, улики, 5 концов), события дня, финал, магазин, Banana store, кот, живые покупатели, сюжетные знакомые, мессенджер с выбором ответов, пятнадцать постоянных персонажей с личными историями, коллекция посетителей, рекомендации, кривая толпы, забытые посылки, живые выдачи с примеркой, девять особых гостей смен и три раздела доната работают');
+

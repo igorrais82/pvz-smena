@@ -316,21 +316,27 @@
         levels: {},      // id предмета → 1..3 (серебро/золото)
         stats: { served: 0, complaints: 0, earned: 0, returns: 0 },
         totals: { days: 0, served: 0, complaints: 0, earned: 0, returns: 0, bestRating: 0, minigame: 0 },
-        settings: { sound: true, hints: true },
+        // difficulty: 'calm' — доступный режим для новых игроков, 'normal' — как задумано.
+        // quickStart: первый день начинается с готового зала и короткого обучения выдаче.
+        settings: { sound: true, hints: true, difficulty: 'calm', quickStart: true },
         shift: null,
         // приложения на ноутбуке: магазин, телефон, Premium store и Мессенджер стоят сразу
         apps: ['appstore', 'phone', 'premium', 'chat'],
         radioStation: 2,
         radioVolume: 1,
-        // Premium store: монеты за рекламу и покупки, подписка «ПВЗ Плюс»,
-        // косметика и DEV-доступ. Покупки — мета-прогресс, живут вне забега.
+        // Premium store: монеты за рекламу и покупки, без рекламы,
+        // косметика и «Песочница». Покупки — мета-прогресс, живут вне забега.
         premium: {
           coins: 0,
           adsWatched: 0,
           adFree: false,
           catSkins: false,
+          skinPack: false,
           appPack: false,
           dev: false,
+          modes: { catChaos: false, zombie: false },
+          temp: { devUntil: 0, catChaosUntilDay: 0, zombieUntilDay: 0, skinUntilDay: 0 },
+          skins: { customers: 'standard', pvz: 'standard', items: 'standard', cat: 'ginger' },
           plusUntil: 0,    // «ПВЗ Плюс» действует до (мс, реальное время)
           plusEver: false, // Плюс куплен навсегда
           dailyClaim: '',  // дата последнего ежедневного подарка (YYYY-M-D)
@@ -418,12 +424,14 @@
 
     newGame: function (mode) {
       var keepPremium = this.data && this.data.premium ? JSON.parse(JSON.stringify(this.data.premium)) : null;
+      var keepSettings = this.data && this.data.settings ? JSON.parse(JSON.stringify(this.data.settings)) : null;
       var keepApps = this.data && Array.isArray(this.data.apps) ? this.data.apps.filter(function (id) {
         return id === 'premium' || id === 'appstore' || id === 'phone' || id === 'chat';
       }) : null;
       this.data = this.fresh();
       // Premium-покупки — мета-прогресс: не теряются при новом забеге
       if (keepPremium) this.data.premium = keepPremium;
+      if (keepSettings) this.data.settings = Object.assign(this.data.settings, keepSettings);
       if (keepApps) {
         keepApps.forEach(function (id) { if (this.data.apps.indexOf(id) < 0) this.data.apps.push(id); }, this);
       }
@@ -466,6 +474,18 @@
     },
 
     endless: function () { return !!(this.data && this.data.mode === 'endless'); },
+
+    /* Сложность. «Спокойный» режим — для новых игроков и телефонов:
+       терпение падает медленнее, пункт закрывают при 2,50, а мини-игры
+       не отнимают терпение у очереди. «Обычный» — прежний баланс. */
+    difficulty: function () {
+      var s = this.data && this.data.settings;
+      return s && s.difficulty === 'normal' ? 'normal' : 'calm';
+    },
+    isCalm: function () { return this.difficulty() === 'calm'; },
+    ratingFail: function () { return this.isCalm() ? 2.5 : PVZ.balance.ratingFail; },
+    ratingWarn: function () { return this.isCalm() ? 2.9 : PVZ.balance.ratingWarn; },
+    patienceFactor: function () { return this.isCalm() ? 0.62 : 1; },
 
     /* Сюжет мафии: доверие, грязь и улики. Создаём поля для старых сейвов. */
     mafiaState: function () {
@@ -515,7 +535,11 @@
         if (!d || (d.version !== 3 && d.version !== 2)) return null;
         this.data = Object.assign(this.fresh(), d);
         this.data.version = 3;
-        this.data.settings = Object.assign({ sound: true, hints: true }, d.settings || {});
+        var hadSettings = !!(d.settings && typeof d.settings === 'object');
+        this.data.settings = Object.assign({ sound: true, hints: true, difficulty: 'calm', quickStart: true }, d.settings || {});
+        // старые сохранения не знали про режимы: оставляем им привычную сложность
+        if (!hadSettings || d.settings.difficulty == null) this.data.settings.difficulty = 'normal';
+        if (!hadSettings || d.settings.quickStart == null) this.data.settings.quickStart = false;
         this.data.totals = Object.assign({ days: 0, served: 0, complaints: 0, earned: 0, returns: 0, bestRating: 0, minigame: 0 }, d.totals || {});
         this.data.stats = Object.assign({ served: 0, complaints: 0, earned: 0, returns: 0 }, d.stats || {});
         if (!Array.isArray(this.data.owned)) this.data.owned = [];
@@ -782,6 +806,18 @@
       var p = this.data.premium;
       if (!Array.isArray(p.bought)) p.bought = [];
       if (typeof p.coins !== 'number') p.coins = 0;
+      if (typeof p.skinPack !== 'boolean') p.skinPack = false;
+      if (!p.modes || typeof p.modes !== 'object') p.modes = { catChaos: false, zombie: false };
+      if (typeof p.modes.catChaos !== 'boolean') p.modes.catChaos = false;
+      if (typeof p.modes.zombie !== 'boolean') p.modes.zombie = false;
+      if (!p.temp || typeof p.temp !== 'object') p.temp = {};
+      ['devUntil', 'catChaosUntilDay', 'zombieUntilDay', 'skinUntilDay'].forEach(function (k) {
+        if (typeof p.temp[k] !== 'number') p.temp[k] = 0;
+      });
+      if (!p.skins || typeof p.skins !== 'object') p.skins = {};
+      ['customers', 'pvz', 'items', 'cat'].forEach(function (k) {
+        if (typeof p.skins[k] !== 'string') p.skins[k] = k === 'cat' ? 'ginger' : 'standard';
+      });
       if (typeof p.plusUntil !== 'number') p.plusUntil = 0;
       if (typeof p.plusEver !== 'boolean') p.plusEver = false;
       if (typeof p.dailyClaim !== 'string') p.dailyClaim = '';
@@ -795,7 +831,101 @@
       var p = this.premium();
       if (!p) return false;
       if (id === 'plus') return this.premiumHasPlus();
+      if (id === 'catChaos') return !!(p.modes && p.modes.catChaos);
+      if (id === 'zombie') return !!(p.modes && p.modes.zombie);
+      if (id === 'skinPack') return !!p.skinPack;
       return !!(p[id] === true || (p.bought && p.bought.indexOf(id) >= 0));
+    },
+
+    /* «Песочница»: в отладочной сборке открыта всегда, в релизе — после покупки
+       или временного пропуска за рекламу/монеты. */
+    devAccess: function () {
+      if (typeof window === 'undefined' || !window.PVZ_RELEASE) return true;
+      var p = this.premium();
+      return !!(p && (p.dev || (p.temp && p.temp.devUntil > Date.now())));
+    },
+    devSecondsLeft: function () {
+      var p = this.premium();
+      if (!p || !p.temp) return 0;
+      var left = (p.temp.devUntil || 0) - Date.now();
+      return left > 0 ? Math.ceil(left / 1000) : 0;
+    },
+
+    /* Режимы: постоянный доступ или пробный до указанной смены. */
+    modeAccess: function (id) {
+      var p = this.premium();
+      if (!p) return false;
+      if (p.modes && p.modes[id]) return true;
+      var day = (this.data && this.data.day) || 1;
+      return day <= ((p.temp && p.temp[id + 'UntilDay']) || 0);
+    },
+    modeDaysLeft: function (id) {
+      var p = this.premium();
+      if (!p || !p.temp) return 0;
+      var until = p.temp[id + 'UntilDay'] || 0;
+      var day = (this.data && this.data.day) || 1;
+      return until >= day ? until - day + 1 : 0;
+    },
+    skinAccess: function () {
+      var p = this.premium();
+      if (!p) return false;
+      if (p.skinPack) return true;
+      var day = (this.data && this.data.day) || 1;
+      return day <= ((p.temp && p.temp.skinUntilDay) || 0);
+    },
+    skinFull: function () {
+      var p = this.premium();
+      return !!(p && p.skinPack);
+    },
+    skinChoice: function (kind) {
+      var p = this.premium();
+      if (!p) return 'standard';
+      if (kind === 'cat') return this.catFur();
+      if (!this.skinAccess()) return 'standard';
+      if ((kind === 'pvz' || kind === 'items') && !p.skinPack) return 'standard';
+      return (p.skins && p.skins[kind]) || 'standard';
+    },
+    setSkin: function (kind, id) {
+      var p = this.premium();
+      if (!p) return false;
+      if (kind === 'cat') {
+        var premiumFurs = ['siam', 'tuxedo', 'calico', 'blue'];
+        if (premiumFurs.indexOf(id) >= 0 && !this.catSkinsAccess()) return false;
+        p.skins.cat = id;
+        if (this.data.cat) this.data.cat.fur = id;
+        this.save();
+        return true;
+      }
+      if (!this.skinAccess()) return false;
+      if ((kind === 'pvz' || kind === 'items') && !p.skinPack) return false;
+      p.skins[kind] = id;
+      this.save();
+      return true;
+    },
+    skinDaysLeft: function () {
+      var p = this.premium();
+      if (!p || !p.temp) return 0;
+      var until = p.temp.skinUntilDay || 0;
+      var day = (this.data && this.data.day) || 1;
+      return until >= day ? until - day + 1 : 0;
+    },
+    catSkinsAccess: function () {
+      var p = this.premium();
+      return !!(p && (p.catSkins || this.skinAccess()));
+    },
+    catFur: function () {
+      var cat = this.data && this.data.cat;
+      var p = this.premium();
+      var fur = (cat && cat.fur) || (p && p.skins && p.skins.cat) || 'ginger';
+      var premiumFurs = ['siam', 'tuxedo', 'calico', 'blue'];
+      if (premiumFurs.indexOf(fur) >= 0 && !this.catSkinsAccess()) return 'ginger';
+      return fur;
+    },
+    premiumTemp: function (grant, value) {
+      var p = this.premium();
+      if (!p || !p.temp || !grant) return;
+      p.temp[grant] = value;
+      this.save();
     },
 
     /* «ПВЗ Плюс»: подписка. Считаем по реальному времени, чтобы срок не
@@ -850,8 +980,11 @@
       if (p.bought.indexOf(id) < 0) p.bought.push(id);
       if (id === 'adFree') p.adFree = true;
       if (id === 'catSkins') p.catSkins = true;
+      if (id === 'skinPack') { p.skinPack = true; p.catSkins = true; }
       if (id === 'appPack') p.appPack = true;
       if (id === 'dev') p.dev = true;
+      if (id === 'catChaos') p.modes.catChaos = true;
+      if (id === 'zombie') p.modes.zombie = true;
       p.purchases = (p.purchases || 0) + 1;
       this.save();
       return true;

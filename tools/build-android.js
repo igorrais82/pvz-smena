@@ -99,9 +99,14 @@ fs.writeFileSync(gradleFile, gradle);
 // 5. Gradle
 const gradleBat = findGradle();
 console.log('Gradle:', gradleBat);
+// PVZ_SDK=1 — сборка флавора rustore (Pay SDK + VK Ads), нужен интернет.
+// По умолчанию собирается offline-флавор: та же игра, но без SDK.
+const flavor = process.env.PVZ_SDK === '1' ? 'rustore' : 'offline';
+console.log('Флавор:', flavor);
 // GRADLE_OFFLINE=1 — сборка без сети, на уже скачанных зависимостях
 const offline = process.env.GRADLE_OFFLINE === '1' ? ' --offline' : '';
-const command = '"' + gradleBat + '" -p "' + ANDROID + '" assembleRelease --no-daemon --console=plain' + offline;
+const task = 'assemble' + flavor.charAt(0).toUpperCase() + flavor.slice(1) + 'Release';
+const command = '"' + gradleBat + '" -p "' + ANDROID + '" ' + task + ' --no-daemon --console=plain' + offline;
 const result = spawnSync(command, [], {
   stdio: 'inherit',
   shell: true,
@@ -109,7 +114,7 @@ const result = spawnSync(command, [], {
 });
 if (result.status !== 0) throw new Error('Gradle завершился с кодом ' + result.status);
 
-const apkDir = path.join(ANDROID, 'app', 'build', 'outputs', 'apk', 'release');
+const apkDir = path.join(ANDROID, 'app', 'build', 'outputs', 'apk', flavor, 'release');
 const apks = fs.readdirSync(apkDir).filter(f => f.endsWith('.apk'));
 if (!apks.length) throw new Error('APK не найден в ' + apkDir);
 const apk = path.join(apkDir, apks.find(f => !f.includes('unsigned')) || apks[0]);

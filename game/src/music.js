@@ -721,12 +721,12 @@
   /* Никакой мелодии — только давление: суб-дрон, сердцебиение, металл,
      шёпот, скрипящий кластер малой секунды и редкий вой. */
   function mafiaBar(engine, out, when, bar, sd, t) {
-    engine.voice('sub', out, when, sd * 16, 26 - (bar % 4 === 3 ? 2 : 0), 0.085 + t * 0.05, { attack: 0.6 });
+    engine.voice('sub', out, when, sd * 16, 26 - (bar % 4 === 3 ? 2 : 0), 0.105 + t * 0.05, { attack: 0.55 });
     // сердцебиение: «луб-даб»; с ростом напряжения бьётся чаще
-    var period = t > 0.55 ? 4 : 8;
+    var period = t > 0.35 ? 4 : 6;
     for (var hb = 0; hb < 16; hb += period) {
-      engine.voice('heart', out, when + hb * sd, 0.3, 31, 0.14 + t * 0.05, {});
-      engine.voice('heart', out, when + (hb + 1.5) * sd, 0.26, 31, 0.09 + t * 0.04, {});
+      engine.voice('heart', out, when + hb * sd, 0.3, 31, 0.16 + t * 0.06, {});
+      engine.voice('heart', out, when + (hb + 1.5) * sd, 0.26, 31, 0.11 + t * 0.05, {});
     }
     // скрежет по металлу
     if (bar % 2 === 1) engine.noiseHit(out, when + 6 * sd, 0.5, 0.02 + t * 0.012, 1800, 'bandpass', 9);
@@ -759,7 +759,7 @@
   M.THEMES = {
     /* МЕНЮ: тёплая, немного загадочная тема пункта */
     menu: {
-      id: 'menu', bpm: 76, swing: 0.55, reverb: 0.38, breakEvery: 32,
+      id: 'menu', bpm: 72, swing: 0.54, reverb: 0.42, breakEvery: 32,
       chords: [[50, 53, 57, 60], [46, 50, 53, 57], [41, 45, 48, 52], [48, 52, 55, 59]],
       pad: { inst: 'pad', vol: 0.026, attack: 0.9, cutoff: 1200, wave: 'triangle', bars: 1 },
       bass: [
@@ -785,7 +785,7 @@
 
     /* УТРО: светлое, неспешное, с колокольчиками */
     morning: {
-      id: 'morning', bpm: 84, swing: 0.57, reverb: 0.3, tempoLift: 5, breakEvery: 16,
+      id: 'morning', bpm: 78, swing: 0.55, reverb: 0.36, tempoLift: 3, breakEvery: 16,
       chords: [[55, 59, 62, 66], [52, 55, 59, 62], [48, 52, 55, 59], [50, 54, 57, 60]],
       pad: { inst: 'pad', vol: 0.027, attack: 0.8, cutoff: 1500, wave: 'triangle', bars: 1 },
       bass: [
@@ -805,19 +805,19 @@
         [[0, 72, 3, 0.65], [4, 76, 2, 0.55], [6, 79, 2, 0.58], [8, 84, 4, 0.7], [12, 83, 3, 0.5]],
         [[0, 81, 2, 0.55], [2, 79, 2, 0.5], [4, 76, 4, 0.6], [8, 74, 6, 0.6]]
       ],
-      melodyInst: 'piano', melodyVol: 0.065, melodyInst2: 'rhodes',
-      arp: { steps: [4, 10, 14], notes: [2, 1, 2], octave: 24, vol: 0.011, inst: 'bell', everyBars: 2 },
+      melodyInst: 'piano', melodyVol: 0.055, melodyInst2: 'rhodes',
+      arp: { steps: [4, 10, 14], notes: [2, 1, 2], octave: 24, vol: 0.009, inst: 'bell', everyBars: 2 },
       drums: {
-        kick: [0, 10], kickVol: 0.4,
-        hat: [2, 6, 10, 14], hatVol: 0.09,
-        shaker: [4, 12], shakerVol: 0.07,
-        rim: [8], rimVol: 0.06
+        kick: [0, 10], kickVol: 0.3,
+        hat: [2, 6, 10, 14], hatVol: 0.05,
+        shaker: [4, 12], shakerVol: 0.04,
+        rim: [8], rimVol: 0.04
       }
     },
 
     /* ДЕНЬ: бодрая рабочая тема, но без суеты */
     day: {
-      id: 'day', bpm: 108, swing: 0.53, reverb: 0.2, tempoLift: 10, breakEvery: 16,
+      id: 'day', bpm: 94, swing: 0.55, reverb: 0.3, tempoLift: 6, breakEvery: 16,
       chords: [[48, 52, 55, 59], [45, 48, 52, 55], [41, 45, 48, 52], [43, 47, 50, 53]],
       pad: { inst: 'pad', vol: 0.018, attack: 0.6, cutoff: 1700, wave: 'triangle', bars: 1 },
       bass: [
@@ -837,20 +837,19 @@
         [[0, 77, 2, 0.65], [2, 81, 2, 0.65], [4, 84, 3, 0.75], [8, 86, 2, 0.6], [10, 84, 2, 0.55], [12, 81, 3, 0.55]],
         [[0, 79, 2, 0.6], [2, 76, 2, 0.55], [4, 74, 2, 0.5], [6, 72, 6, 0.65]]
       ],
-      melodyInst: 'pluck', melodyVol: 0.055, melodyInst2: 'piano',
-      arp: { steps: [2, 6, 10, 14], notes: [1, 2, 3, 2], octave: 12, vol: 0.012, inst: 'piano', everyBars: 1 },
+      melodyInst: 'rhodes', melodyVol: 0.05, melodyInst2: 'piano',
+      arp: { steps: [2, 6, 10, 14], notes: [1, 2, 3, 2], octave: 12, vol: 0.008, inst: 'piano', everyBars: 2 },
       drums: {
-        kick: [0, 8], kickVol: 0.5,
-        snare: [4, 12], snareVol: 0.3,
-        hat: [0, 2, 4, 6, 8, 10, 12, 14], hatVol: 0.1,
-        openhat: [6, 14], openhatVol: 0.08,
-        shaker: [2, 6, 10, 14], shakerVol: 0.08
+        kick: [0, 8], kickVol: 0.34,
+        snare: [4, 12], snareVol: 0.12,
+        hat: [2, 6, 10, 14], hatVol: 0.05,
+        shaker: [4, 12], shakerVol: 0.04
       }
     },
 
     /* ВЕЧЕР: тёплый, усталый, с ноткой грусти */
     evening: {
-      id: 'evening', bpm: 72, swing: 0.56, reverb: 0.38, tempoLift: 4, breakEvery: 16,
+      id: 'evening', bpm: 66, swing: 0.55, reverb: 0.44, tempoLift: 2, breakEvery: 16,
       chords: [[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [52, 56, 59, 62]],
       pad: { inst: 'strings', vol: 0.022, attack: 1.2, cutoff: 900, tremolo: 4.2, tremDepth: 0.22, bars: 1 },
       bass: [
@@ -870,38 +869,38 @@
         [[0, 67, 2, 0.45], [2, 72, 3, 0.55], [6, 76, 2, 0.5], [8, 79, 4, 0.6], [12, 81, 3, 0.5]],
         [[0, 80, 2, 0.5], [2, 76, 2, 0.45], [4, 71, 8, 0.55]]
       ],
-      melodyInst: 'rhodes', melodyVol: 0.075, melodyInst2: 'piano',
+      melodyInst: 'rhodes', melodyVol: 0.06, melodyInst2: 'piano',
       drums: {
-        kick: [0, 8], kickVol: 0.38,
-        snare: [4, 12], snareVol: 0.13,
-        ride: [0, 2, 4, 6, 8, 10, 12, 14], rideVol: 0.065,
+        kick: [0, 8], kickVol: 0.3,
+        snare: [4, 12], snareVol: 0.08,
+        ride: [0, 2, 4, 6, 8, 10, 12, 14], rideVol: 0.045,
         fill: true
       }
     },
 
     /* МАФИЯ: медленно, низко, неудобно. Тритон и малая секунда вместо мелодии */
     mafia: {
-      id: 'mafia', bpm: 56, swing: 0.5, reverb: 0.5, tempoLift: 9,
+      id: 'mafia', bpm: 64, swing: 0.48, reverb: 0.58, tempoLift: 14,
       chords: [[50, 53, 57, 62], [51, 54, 58, 63], [50, 53, 57, 62], [46, 50, 53, 58]],
-      pad: { inst: 'strings', vol: 0.022, attack: 1.6, cutoff: 620, tremolo: 5.2, tremDepth: 0.45, bars: 1 },
+      pad: { inst: 'strings', vol: 0.028, attack: 1.3, cutoff: 760, tremolo: 5.2, tremDepth: 0.5, bars: 1 },
       bass: [
         [[0, 38, 12, 0.9]],
         [[0, 39, 12, 0.85]],
         [[0, 38, 12, 0.9]],
         [[0, 46, 12, 0.8]]
       ],
-      bassVol: 0.055,
+      bassVol: 0.07,
       melody: [
-        [[8, 86, 6, 0.35]],
-        [[4, 87, 4, 0.3], [12, 84, 4, 0.25]],
-        [[8, 86, 6, 0.3], [14, 82, 2, 0.25]],
-        [[4, 81, 8, 0.3]],
-        [[8, 86, 4, 0.35], [12, 85, 4, 0.3]],
-        [[4, 87, 4, 0.28], [10, 86, 2, 0.22]],
-        [[8, 84, 6, 0.3], [14, 80, 2, 0.2]],
-        [[4, 82, 8, 0.28]]
+        [[8, 86, 6, 0.4]],
+        [[4, 87, 4, 0.34], [12, 84, 4, 0.3]],
+        [[8, 86, 6, 0.36], [14, 82, 2, 0.3]],
+        [[4, 81, 8, 0.34]],
+        [[8, 86, 4, 0.4], [12, 85, 4, 0.34]],
+        [[4, 87, 4, 0.32], [10, 86, 2, 0.28]],
+        [[8, 84, 6, 0.34], [14, 80, 2, 0.26]],
+        [[4, 82, 8, 0.32]]
       ],
-      melodyInst: 'bell', melodyVol: 0.05,
+      melodyInst: 'bell', melodyVol: 0.06,
       onBar: mafiaBar
     },
 

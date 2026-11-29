@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Манифест флавора rustore: то, что нужно Pay SDK и VK Ads.
+
+  ЧТО ЗАПОЛНИТЬ ПЕРЕД СБОРКОЙ (файл src/rustore/res/values/rustore.xml):
+    CONSOLE_APPLICATION_ID — номер приложения из консоли RuStore
+                             (console.rustore.ru/apps/<ЭТОТ НОМЕР>/versions);
+    APP_SCHEME             — схема возврата, только латиница и точки,
+                             например ru.igorrais82.pvz.rustore.scheme;
+    VK_REWARDED_SLOT_ID    — ID рекламного места rewarded из кабинета VK Ads.
+
+  launchMode="singleTop" — требование Pay SDK для возврата по deeplink
+  (в main-манифесте стоит singleTask, поэтому здесь tools:replace).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+
+        <meta-data
+            android:name="console_app_id_value"
+            android:value="@string/CONSOLE_APPLICATION_ID" />
+        <meta-data
+            android:name="sdk_pay_scheme_value"
+            android:value="@string/APP_SCHEME" />
+
+        <activity
+            android:name=".MainActivity"
+            android:launchMode="singleTop"
+            tools:replace="android:launchMode">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="@string/APP_SCHEME" />
+            </intent-filter>
+        </activity>
+
+        <!-- Внутренний экран оплаты Pay SDK: singleTask обязателен -->
+        <activity
+            android:name="ru.rustore.sdk.pay.internal.presentation.ui.PayActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            tools:replace="android:launchMode" />
+
+    </application>
+
+</manifest>

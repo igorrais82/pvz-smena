@@ -18,6 +18,8 @@
     "build:all": "node tools/build-all.js",
     "icons:android": "python tools/make-android-icons.py",
     "serve": "node tools/serve.js",
+    "check:rustore": "node tools/check-rustore.js",
+    "check:rustore:sdk": "node tools/check-rustore.js --sdk",
     "smoke": "node tools/smoke.js",
     "test:release": "node tools/test-release.js",
     "shots": "node tools/review-shots.js",

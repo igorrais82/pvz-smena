@@ -48,7 +48,15 @@
     { name: 'Гитара', kind: 'other', size: 'L', price: 8990 },
     { name: 'Самокат', kind: 'other', size: 'L', price: 5790 },
     { name: 'Клавиатура', kind: 'other', size: 'M', price: 3990 },
-    { name: 'Монитор', kind: 'other', size: 'L', price: 11990 }
+    { name: 'Монитор', kind: 'other', size: 'L', price: 11990 },
+    { name: 'Смартфон', kind: 'other', size: 'S', price: 14990 },
+    { name: 'Фотоаппарат', kind: 'other', size: 'M', price: 21990 },
+    { name: 'Умная колонка', kind: 'other', size: 'S', price: 5490 },
+    { name: 'Настольная игра', kind: 'other', size: 'M', price: 2290 },
+    { name: 'Зонт', kind: 'other', size: 'M', price: 1190 },
+    { name: 'Робот-пылесос', kind: 'other', size: 'L', price: 18990 },
+    { name: 'Кофемолка', kind: 'other', size: 'S', price: 2990 },
+    { name: 'Кресло-мешок', kind: 'other', size: 'L', price: 4590 }
   ];
 
   /* ---------------- ячейки склада ---------------- */
@@ -208,7 +216,7 @@
     },
     {
       id: 'chatty', label: 'разговорчив', icon: '💬', patience: 1.22, tip: 0.9, weight: 4,
-      greet: ['Ой, здравствуйте! Наконец-то я до вас дошла.', 'Добрый день! А я к вам с посылочкой.'],
+      greet: ['Ой, здравствуйте! Наконец-то я у вас.', 'Добрый день! А я к вам с посылочкой.'],
       talk: ['А вы давно тут работаете?', 'Внучка заказала, а я даже не знаю, что внутри.']
     },
     {
@@ -224,18 +232,94 @@
     {
       id: 'elder', label: 'пожилой', icon: '👴', patience: 1.35, tip: 0.7, weight: 3,
       greet: ['Здравствуйте, милая! Ой, то есть молодой человек…', 'Добрый день, помогите, пожалуйста.'],
-      talk: ['Очки забыл дома, прочитайте, будьте добры.', 'А вы мне всё прямо в руки дадите?']
+      talk: ['Очки остались дома, прочитайте, будьте добры.', 'А вы мне всё прямо в руки дадите?']
     },
     {
       id: 'kid', label: 'с ребёнком', icon: '🧒', patience: 1.12, tip: 0.8, weight: 2,
       greet: ['Здравствуйте! Мы за игрушкой.', 'Добрый день, малыш, поздоровайся.'],
-      talk: ['Сынок, не трогай коробки!', 'Ребёнок уже весь магазин обошёл.']
+      talk: ['Не трогай коробки!', 'Ребёнок уже весь магазин обошёл.']
+    },
+    {
+      id: 'student', label: 'студент', icon: '📚', patience: 0.94, tip: 0.9, weight: 3,
+      greet: ['Здравствуйте! У меня зачёт через час.', 'Добрый день, я быстро: конспект ждёт.'],
+      talk: ['Мне бы успеть на пару.', 'Сейчас открою, а там лекция про дедлайны.']
+    },
+    {
+      id: 'courier', label: 'курьер', icon: '📦', patience: 0.8, tip: 1.4, weight: 2,
+      greet: ['Здравствуйте, у меня двадцать адресов!', 'Добрый, я на минуту — забрать и дальше.'],
+      talk: ['У меня ещё шестнадцать точек.', 'Если опоздаю — штраф, так что давайте быстро.']
+    },
+    {
+      id: 'night', label: 'после ночной', icon: '🥱', patience: 1.25, tip: 0.9, weight: 2,
+      greet: ['Здравствуйте… извините, я совсем без сил.', 'Доброе… то есть, здравствуйте.'],
+      talk: ['Я сейчас усну стоя.', 'Ночная была длинная, а посылка — вот она.']
+    },
+    {
+      id: 'diy', label: 'мастер', icon: '🔧', patience: 1.16, tip: 1.1, weight: 2,
+      greet: ['Здравствуйте! Я за инструментом.', 'Добрый день, посылка тяжёлая — донесу.'],
+      talk: ['Сейчас всё соберу и починю.', 'Главное, чтобы крепёж был в комплекте.']
     }
   ];
 
   sys.mood = function (id) {
     for (var i = 0; i < sys.MOODS.length; i++) if (sys.MOODS[i].id === id) return sys.MOODS[i];
     return sys.MOODS[0];
+  };
+
+  /* Мягкая подгонка речи под пол покупателя: меняем только формы
+     первого лица после «я», чтобы не задеть цитаты о других людях. */
+  var G_M2F = {
+    'думал': 'думала', 'сказал': 'сказала', 'пришёл': 'пришла', 'ушёл': 'ушла',
+    'пошёл': 'пошла', 'нашёл': 'нашла', 'зашёл': 'зашла', 'увидел': 'увидела',
+    'услышал': 'услышала', 'заметил': 'заметила', 'понял': 'поняла', 'решил': 'решила',
+    'хотел': 'хотела', 'мог': 'могла', 'смог': 'смогла', 'был': 'была', 'стал': 'стала',
+    'жил': 'жила', 'работал': 'работала', 'забыл': 'забыла', 'успел': 'успела',
+    'устал': 'устала', 'опоздал': 'опоздала', 'приехал': 'приехала', 'уехал': 'уехала',
+    'привёз': 'привезла', 'отвёз': 'отвезла', 'купил': 'купила', 'продал': 'продала',
+    'взял': 'взяла', 'дал': 'дала', 'сделал': 'сделала', 'спросил': 'спросила',
+    'ответил': 'ответила', 'подумал': 'подумала', 'посмотрел': 'посмотрела',
+    'проверил': 'проверила', 'потерял': 'потеряла', 'ждал': 'ждала', 'стоял': 'стояла',
+    'сидел': 'сидела', 'лежал': 'лежала', 'бежал': 'бежала', 'шёл': 'шла',
+    'сам': 'сама', 'готов': 'готова', 'доволен': 'довольна', 'рад': 'рада',
+    'должен': 'должна', 'согласен': 'согласна', 'уверен': 'уверена',
+    'занят': 'занята', 'виноват': 'виновата', 'прав': 'права',
+    'похож': 'похожа', 'догадался': 'догадалась', 'увлёкся': 'увлеклась',
+    'смотрел': 'смотрела', 'слушал': 'слушала', 'говорил': 'говорила',
+    'помнил': 'помнила', 'знал': 'знала', 'верил': 'верила', 'любил': 'любила',
+    'наливал': 'наливала', 'замёрз': 'замёрзла', 'торговал': 'торговала',
+    'разговаривал': 'разговаривала', 'солил': 'солила', 'пел': 'пела',
+    'спокоен': 'спокойна', 'настраивался': 'настраивалась', 'настроился': 'настроилась',
+    'сдержал': 'сдержала', 'расплакался': 'расплакалась', 'распечатал': 'распечатала',
+    'открыл': 'открыла', 'закрыл': 'закрыла', 'включил': 'включила', 'выключил': 'выключила',
+    'положил': 'положила', 'поставил': 'поставила', 'снял': 'сняла', 'надел': 'надела',
+    'съел': 'съела', 'выпил': 'выпила', 'принёс': 'принесла', 'унёс': 'унесла',
+    'собрал': 'собрала', 'разобрал': 'разобрала', 'помог': 'помогла', 'позвонил': 'позвонила',
+    'написал': 'написала', 'прочитал': 'прочитала', 'оставил': 'оставила', 'встретил': 'встретила',
+    'проводил': 'проводила'
+  };
+  var G_F2M = {};
+  Object.keys(G_M2F).forEach(function (k) { G_F2M[G_M2F[k]] = k; });
+
+  sys.genderText = function (text, female) {
+    if (!text) return text;
+    var map = female ? G_M2F : G_F2M;
+    return String(text).replace(/(^|[^а-яёА-ЯЁ])я([^.!?]{0,52})/gi, function (m, pre, tail) {
+      var pronoun = m.charAt(pre.length);
+      var parts = (pronoun + tail).split(/(\s+|[,.!?;:—])/);
+      for (var i = 0; i < parts.length; i++) {
+        var low = parts[i].toLowerCase();
+        if (/^(он|она|они|его|её|их)$/.test(low)) break;
+        if (map[low]) {
+          var rep = map[low];
+          var src = parts[i];
+          if (src.charAt(0) === src.charAt(0).toUpperCase()) {
+            rep = rep.charAt(0).toUpperCase() + rep.slice(1);
+          }
+          parts[i] = rep;
+        }
+      }
+      return pre + parts.join('');
+    });
   };
 
   function weightedPick(list) {
@@ -264,6 +348,25 @@
   }
 
   /* ---------------- покупатели ---------------- */
+  var CUSTOMER_SKINS = {
+    standard: {
+      shirts: art.P.shirtColors,
+      pants: art.P.pantsColors
+    },
+    pastel: {
+      shirts: ['#d9896a', '#6fa3b8', '#8fbf8a', '#d9b24a', '#a58ac4', '#c97a8a', '#7fb4c2', '#e0a86a'],
+      pants: ['#3f4f63', '#4a5a4a', '#5a4a63', '#3f5a5a', '#5a5340']
+    },
+    neon: {
+      shirts: ['#ff5a7a', '#5ad1ff', '#8affc1', '#ffd45a', '#c18aff', '#ff9a5a'],
+      pants: ['#263244', '#2e3a3a', '#3a2e44', '#2a3a2a']
+    },
+    warm: {
+      shirts: ['#c05a4a', '#d9896a', '#e0a86a', '#b8865a', '#8a6a4a', '#d9b24a'],
+      pants: ['#4a3a32', '#5a4636', '#3f342c', '#5a4a3a']
+    }
+  };
+
   sys.makeCustomer = function (opts) {
     opts = opts || {};
     var female = opts.female == null ? U.chance(0.55) : opts.female;
@@ -271,10 +374,12 @@
     var style = female
       ? U.pick(['long', 'bob', 'bun', 'curly', 'ponytail', 'long', 'bob', 'short'])
       : U.pick(['short', 'bald', 'short', 'curly', 'bun', 'short']);
+    var skinId = (PVZ.state && PVZ.state.skinChoice) ? PVZ.state.skinChoice('customers') : 'standard';
+    var pal = CUSTOMER_SKINS[skinId] || CUSTOMER_SKINS.standard;
     var p = art.makePerson({
       expr: 'neutral',
-      shirt: U.pick(art.P.shirtColors),
-      pants: U.pick(art.P.pantsColors),
+      shirt: U.pick(pal.shirts),
+      pants: U.pick(pal.pants),
       style: style,
       hair: U.pick(art.P.hairColors),
       female: female,
@@ -315,7 +420,7 @@
       opts: [
         { t: 'Слева от входа, за информационным стендом', ok: true, reply: 'Спасибо!', fx: { time: 1, rating: 0.03 } },
         { t: 'У нас нет примерочной', ok: false, reply: 'В приложении написано, что есть.', fx: { time: 2, rating: -0.07 } },
-        { t: 'Провожу вас и покажу сам', ok: true, reply: 'Вот спасибо, а то я не разберусь.', fx: { time: 3, rating: 0.06, tip: 30 } }
+        { t: 'Провожу вас и покажу', ok: true, reply: 'Вот спасибо, а то я не разберусь.', fx: { time: 3, rating: 0.06, tip: 30 } }
       ]
     },
     {
@@ -502,85 +607,86 @@
     ctx.save();
     ctx.globalAlpha = Math.min(1, this.tt * 6);
 
+    // Сцена остаётся видимой, а поверх неё лежит лист из тетради.
     if (compact) {
-      // на телефоне диалог остаётся крупным окном, но варианты — снизу
-      art.panel(ctx, 24, 48, 1232, 624, { bg: 'rgba(24,17,13,0.975)', r: 20, border: 'rgba(255,230,200,0.18)' });
-      var cg = ctx.createLinearGradient(0, 400, 0, 672);
-      cg.addColorStop(0, 'rgba(0,0,0,0)');
-      cg.addColorStop(1, 'rgba(0,0,0,0.38)');
-      ctx.fillStyle = cg;
-      ctx.fillRect(24, 400, 1232, 272);
-    } else {
-      // как в TWD: сцена не закрыта панелью, только мягкое затемнение снизу
-      var g = ctx.createLinearGradient(0, 230, 0, H);
-      g.addColorStop(0, 'rgba(8,5,4,0)');
-      g.addColorStop(0.42, 'rgba(8,5,4,0.5)');
-      g.addColorStop(1, 'rgba(8,5,4,0.9)');
-      ctx.fillStyle = g;
+      ctx.fillStyle = 'rgba(8,5,4,0.58)';
       ctx.fillRect(0, 0, W, H);
-      var lgd = ctx.createLinearGradient(0, 380, 520, 720);
-      lgd.addColorStop(0, 'rgba(8,5,4,0.5)');
-      lgd.addColorStop(1, 'rgba(8,5,4,0)');
-      ctx.fillStyle = lgd;
-      ctx.fillRect(0, 380, 560, 340);
+    } else {
+      var bg = ctx.createLinearGradient(0, 260, 0, 720);
+      bg.addColorStop(0, 'rgba(8,5,4,0)');
+      bg.addColorStop(1, 'rgba(8,5,4,0.38)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 260, W, 460);
     }
 
-    var pr = compact ? { x: 150, y: 158, r: 82 } : this.portrait;
-    var nx0 = compact ? 270 : 168;
-    var nameY = compact ? 118 : 520;
+    var page = compact
+      ? { x: 24, y: 24, w: 1232, h: 656 }
+      : { x: 44, y: 330, w: 668, h: 362 };
+    art.paper(ctx, page.x, page.y, page.w, page.h, {
+      r: 8, step: compact ? 26 : 24,
+      marginX: compact ? 228 : 146,
+      tape: true, torn: true, seed: 3.1
+    });
 
-    // портрет: маленький «бейдж говорящего» в левом нижнем углу
+    var pr = compact ? { x: 142, y: 156, r: 78 } : { x: 120, y: 608, r: 62 };
+    var nx0 = compact ? 260 : 196;
+    var nameY = compact ? 112 : 386;
+    var textTop = compact ? 176 : 418;
+    var textW = compact ? 920 : 466;
+    var textSize = compact ? 24 : 20;
+    var lineH = compact ? 34 : 27;
+    var maxLines = compact ? 3 : 7;
+
+    // Портрет — как фото, приклеенное к листу.
     ctx.save();
     ctx.beginPath();
+    ctx.arc(pr.x, pr.y, pr.r + 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#fffaf0';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,95,70,0.32)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.beginPath();
     ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2);
-    ctx.fillStyle = compact ? 'rgba(242,153,74,0.14)' : 'rgba(242,153,74,0.12)';
+    ctx.fillStyle = 'rgba(242,153,74,0.10)';
     ctx.fill();
     ctx.clip();
     if (this.person) {
-      var ph = compact ? 340 : 238;
+      var ph = compact ? 330 : 226;
       var pm = art.personMetrics(this.person, ph);
       ctx.translate(pr.x, pr.y + 8 + pm.headCY);
       art.drawPerson(ctx, this.person, 0, 0, ph, { noShadow: true, noBag: true, sway: this.tt * 1.2 });
     } else {
-      art.txt(ctx, this.icon || '☎', pr.x, pr.y + (compact ? 20 : 16), compact ? 64 : 44, 'rgba(255,220,180,0.75)', 700, 'center');
+      art.txt(ctx, this.icon || '☎', pr.x, pr.y + (compact ? 20 : 16), compact ? 64 : 44, '#7a3b2e', 700, 'center');
     }
     ctx.restore();
-    ctx.beginPath();
-    ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(242,153,74,0.6)';
-    ctx.lineWidth = compact ? 3 : 2.4;
-    ctx.stroke();
+    // скотч над портретом
+    ctx.save();
+    ctx.translate(pr.x, pr.y - pr.r - 8);
+    ctx.rotate(-0.06);
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = 'rgba(245,231,188,0.95)';
+    ctx.fillRect(-32, -8, 64, 17);
+    ctx.restore();
 
-    // имя, роль и настроение
-    art.txt(ctx, this.name, nx0, nameY, compact ? 26 : 19, '#ffc27a', 800);
-    var nx = nx0 + art.txtW(ctx, this.name, compact ? 26 : 19, 800) + 14;
-    if (this.role) art.txt(ctx, this.role, nx, nameY, compact ? 16 : 12.5, 'rgba(255,235,215,0.6)', 600);
-    if (this.mood) {
-      var mx = nx + (this.role ? art.txtW(ctx, this.role, compact ? 16 : 12.5, 600) + 16 : 0);
-      art.txt(ctx, this.mood, mx, nameY, compact ? 16 : 12, 'rgba(255,200,140,0.85)', 600);
-    }
+    // Только имя: роль и настроение дублировали карточку покупателя.
+    art.txt(ctx, this.name, nx0, nameY, compact ? 27 : 20, '#7a3b2e', 800);
 
-    // реплика с проявлением
+    // Реплика с проявлением — тёмными чернилами на бумаге.
     var shown = this.text.slice(0, Math.floor(this.revealed));
-    var textW = compact ? 940 : 552;
-    var textSize = compact ? 24 : 19;
-    var lineH = compact ? 34 : 25;
-    var textTop = compact ? 168 : 552;
-    var maxLines = compact ? 3 : 6;
     var lines = U.wrapLines(ctx, shown, textW, textSize, 600);
     var fullLines = U.wrapLines(ctx, this.text, textW, textSize, 600);
     if (fullLines.length > maxLines && lines.length >= maxLines && this.revealed >= this.full) {
       lines[maxLines - 1] = lines[maxLines - 1].replace(/\s+\S*$/, '') + '…';
     }
     lines.slice(0, maxLines).forEach(function (l, idx) {
-      art.txt(ctx, l, nx0, textTop + idx * lineH, textSize, '#f6e9d8', 600);
+      art.txt(ctx, l, nx0, textTop + idx * lineH, textSize, '#33404b', 600);
     });
 
-    // варианты — стопкой в правом нижнем углу (стиль Telltale)
+    // Варианты — бумажные полоски из той же тетради.
     var n = this.choices.length;
-    var hintSize = compact ? 13 : 11;
     for (var i = 0; i < n; i++) {
-      var lsize = compact ? 19 : 16;
+      var lsize = compact ? 20 : 17;
       var r = this.choiceRects[i];
       var appear = U.clamp((this.tt - (0.12 + i * 0.06)) * 5, 0, 1);
       if (appear <= 0.01) continue;
@@ -588,50 +694,33 @@
       var hover = U.hit(r, PVZ.input.x, PVZ.input.y) && PVZ.input.touch === false;
       var dx = (1 - appear) * 28;
       var rx = r.x + dx;
-      var fg = hover ? '#2a1a10' : '#f7ead8';
       ctx.save();
       ctx.globalAlpha *= appear;
-      if (hover) {
-        ctx.shadowColor = 'rgba(0,0,0,0.45)';
-        ctx.shadowBlur = 16;
-        ctx.shadowOffsetY = 4;
-      }
-      art.fillRR(ctx, rx, r.y, r.w, r.h, 9, hover ? 'rgba(247,238,225,0.97)' : 'rgba(15,10,8,0.82)');
-      ctx.restore();
-      ctx.save();
-      ctx.globalAlpha *= appear;
-      art.strokeRR(ctx, rx, r.y, r.w, r.h, 9, hover ? 'rgba(255,255,255,0.9)' : 'rgba(255,235,210,0.2)', 1.3);
-      // акцентная полоска и номер варианта
-      art.fillRR(ctx, rx + 5, r.y + 8, 4, r.h - 16, 2, hover ? '#d97b2f' : '#f2994a');
-      var cy = r.y + r.h / 2;
-      art.txt(ctx, String(i + 1), rx + 27, cy + 5, compact ? 14 : 12, hover ? 'rgba(42,26,16,0.55)' : 'rgba(255,214,150,0.55)', 800, 'center');
-      // текст варианта: до двух строк, иначе мельче
-      var labelW = r.w - 84;
+      art.paper(ctx, rx, r.y, r.w, r.h, {
+        bg: hover ? '#fff8e4' : '#f6efdc', r: 7, step: 20,
+        margin: true, marginX: 26, torn: false, tape: false,
+        shadow: hover ? 12 : 7, seed: i * 2.7
+      });
+      art.strokeRR(ctx, rx, r.y, r.w, r.h, 7,
+        hover ? '#d97b2f' : 'rgba(120,95,70,0.36)', hover ? 2 : 1.2);
+      // текст варианта: до двух строк, без подсказок и номеров
+      var labelW = r.w - 62;
       var labelLines = U.wrapLines(ctx, c.label, labelW, lsize, 700);
       if (labelLines.length > 2) {
-        lsize = compact ? 16 : 14;
+        lsize = compact ? 17 : 15;
         labelLines = U.wrapLines(ctx, c.label, labelW, lsize, 700);
         if (labelLines.length > 2) {
           labelLines = [art.fitTxt(ctx, c.label, labelW, lsize, 700, 10).text];
         }
       }
       var lh = lsize + (compact ? 4 : 3);
-      var hint = c.hint ? sys.hintLabel(c.hint) : '';
-      var blockH = labelLines.length * lh + (hint ? hintSize + 5 : 0);
-      var y0 = r.y + (r.h - blockH) / 2 + lsize * 0.86;
+      var y0 = r.y + (r.h - labelLines.length * lh) / 2 + lsize * 0.82;
       labelLines.forEach(function (ln, li) {
-        art.txt(ctx, ln, rx + 48, y0 + li * lh, lsize, fg, 700);
+        art.txt(ctx, ln, rx + 42, y0 + li * lh, lsize, hover ? '#7a3b2e' : '#2f3a45', 700);
       });
-      if (hint) {
-        art.txt(ctx, art.fitTxt(ctx, hint, r.w - 84, hintSize, 700, 9).text, rx + 48, y0 + labelLines.length * lh + 2,
-          hintSize, hover ? 'rgba(70,44,22,0.8)' : 'rgba(255,214,150,0.8)', 700);
-      }
       ctx.restore();
     }
 
-    if (!compact) {
-      art.txt(ctx, '1–' + n + ' — выбор · Esc — пауза', 1240, 708, 11, 'rgba(255,240,220,0.45)', 600, 'right');
-    }
     ctx.restore();
   };
   Dialogue.prototype.hitChoice = function (x, y) {
@@ -1237,7 +1326,10 @@
     ctx.globalAlpha = Math.min(1, (this.tt || 0) * 6);
     ctx.fillStyle = 'rgba(8,5,4,0.66)';
     ctx.fillRect(0, 0, W, H);
-    art.panel(ctx, P.x, P.y, P.w, P.h, { bg: 'rgba(34,24,19,0.97)', r: 20, border: 'rgba(255,200,150,0.22)' });
+    art.paper(ctx, P.x, P.y, P.w, P.h, {
+      dark: true, r: 18, step: 24, margin: false, torn: false, tape: false,
+      shadow: 20, seed: 4.8, border: 'rgba(255,200,150,0.22)'
+    });
     art.txt(ctx, this.title, P.x + P.w / 2, P.y + 46, 25, '#ffc27a', 800, 'center');
     if (this.sub) art.txt(ctx, this.sub, P.x + P.w / 2, P.y + 74, 14, 'rgba(255,235,215,0.7)', 600, 'center');
 
@@ -2415,18 +2507,24 @@
       findMsg: 'Пасхалка: в ПВЗ заходил Геральт из Ривии.'
     },
     {
-      id: 'vader', name: 'Тёмный лорд', last: '', from: 'Звёздные войны', item: 'Шлем с системой дыхания',
-      mood: 'grumpy', hint: 'Тяжёлое дыхание у стойки — это к нему.',
-      person: { shirt: '#1c1c22', coat: '#0d0d12', hair: '#101014', female: false, beard: false, glasses: false, hat: null, expr: 'angry' },
-      greet: 'Я нахожу вашу пункт выдачи… внушительным. Особенно стеллажи.',
-      ask: 'Мне нужен шлем. Тот, что с системой жизнеобеспечения. И не советую задерживать доставку.',
+      id: 'vader', name: 'Лорд', last: 'Тьмы', from: 'тёмный лорд', item: 'Маска с системой дыхания',
+      mood: 'grumpy', hint: 'Тяжёлое дыхание из-под капюшона у стойки — это к нему.',
+      person: {
+        guest: 'respirator', shirt: '#2a2632', coat: '#1b1822', pants: '#16141c', hair: '#101014',
+        female: false, beard: false, glasses: false, hat: null, expr: 'angry', evil: true,
+        bangs: false, freckles: false, scarf: null, style: 'short',
+        collar: 'v', sleeves: 'long', pattern: 'plain', bag: 'none',
+        build: 1.12, headScale: 1.0, height: 1.12, skin: 1
+      },
+      greet: 'Я нахожу ваш пункт выдачи… внушительным. Особенно стеллажи.',
+      ask: 'Мне нужна маска с системой дыхания. Та, что с фильтрами. И не советую задерживать доставку.',
       choices: [
-        { label: 'Сказать: «Да пребудет с вами сила»', hint: '+репутация · 2 мин', reply: 'Сила с тобой, сотрудник. Не разочаруй меня.', fx: { time: 2, rating: 0.07 } },
-        { label: 'Проверить шлем на прочность', hint: '3 мин · чаевые', reply: 'Он выдержал. Ты — тоже. Впечатляет.', fx: { time: 3, money: 300 } },
+        { label: 'Сказать: «Тёмная сторона — это отдел возвратов»', hint: '+репутация · 2 мин', reply: 'Тонко. Ты понял, как здесь всё устроено. Не разочаруй меня.', fx: { time: 2, rating: 0.07 } },
+        { label: 'Проверить маску на прочность', hint: '3 мин · чаевые', reply: 'Она выдержала. Ты — тоже. Впечатляет.', fx: { time: 3, money: 300 } },
         { label: 'Просто выдать заказ по коду', hint: '1 мин', reply: 'Код. Конечно. Всегда эти формальности.', fx: { time: 1 } }
       ],
       reward: { money: 450, rating: 0.04 },
-      findMsg: 'Пасхалка: в ПВЗ заходил Тёмный лорд.'
+      findMsg: 'Пасхалка: в ПВЗ заходил Лорд Тьмы.'
     },
     {
       id: 'sherlock', name: 'Шерлок', last: 'Холмс', from: 'Шерлок', item: 'Лупа (возврат)',
@@ -2485,37 +2583,55 @@
       findMsg: 'Пасхалка: в ПВЗ заходил Гэндальф.'
     },
     {
-      id: 'mario', name: 'Марио', last: '', from: 'Super Mario', item: 'Грибы в коробке',
-      mood: 'hurry', hint: 'Красная кепка и коробка, из которой что-то растёт.',
-      person: { shirt: '#e4572e', coat: '#c94a26', hair: '#2e2119', female: false, beard: false, glasses: false, hat: 'cap', expr: 'happy' },
-      greet: 'Wahoo! Здравствуйте! У вас тут нет труб? Я хотел зайти через трубу.',
+      id: 'mario', name: 'Курьер', last: 'Грибоедов', from: 'курьер со стажем', item: 'Грибы в коробке',
+      mood: 'hurry', hint: 'Кепка, пышные усы и коробка, из которой что-то растёт.',
+      person: {
+        guest: 'courier', shirt: '#c0563a', coat: '#d97a3f', pants: '#4a4038', hair: '#3a2318',
+        hat: 'cap', hatColor: '#b8452e', female: false, beard: false, glasses: false,
+        expr: 'happy', collar: 'round', sleeves: 'short', pattern: 'badge', bag: 'bag',
+        build: 1.0, headScale: 1.06, height: 0.93, skin: 2, bangs: false,
+        freckles: false, scarf: null
+      },
+      greet: 'Здравствуйте! У вас тут нет труб? Я хотел зайти через трубу.',
       ask: 'Грибы! Три штуки. Один маленький, один большой, один… светящийся.',
       choices: [
-        { label: 'Спросить, не водопроводчик ли он', hint: '+репутация · 2 мин', reply: 'Ага! Но в ваш пункт я зашёл через дверь. Впервые за 40 лет.', fx: { time: 2, rating: 0.05 } },
+        { label: 'Спросить, не водопроводчик ли он', hint: '+репутация · 2 мин', reply: 'Было дело! Но в ваш пункт я зашёл через дверь. Впервые за сорок лет.', fx: { time: 2, rating: 0.05 } },
         { label: 'Помочь донести коробку', hint: '3 мин · чаевые', reply: 'Вот спасибо! Держи монетки. У нас они вместо денег.', fx: { time: 3, money: 270 } },
         { label: 'Проверить грибы на прочность', hint: '1 мин', reply: 'Не прыгай на них! Хотя… ладно, прыгай.', fx: { time: 1 } }
       ],
       reward: { money: 320, rating: 0.03 },
-      findMsg: 'Пасхалка: в ПВЗ заходил Марио.'
+      findMsg: 'Пасхалка: в ПВЗ заходил курьер Грибоедов.'
     },
     {
-      id: 'sonic', name: 'Соник', last: '', from: 'Sonic the Hedgehog', item: 'Кроссовки',
-      mood: 'hurry', hint: 'Синий ёж, которому вечно некогда.',
-      person: { shirt: '#3f7fae', coat: '#2f6a94', hair: '#4a86b8', female: false, beard: false, glasses: false, hat: null, expr: 'happy' },
+      id: 'sonic', name: 'Ёж', last: 'Скороход', from: 'самый быстрый гость', item: 'Кроссовки',
+      mood: 'hurry', hint: 'Синие иглы и вечное «мне некогда».',
+      person: {
+        guest: 'quills', quills: '#2f7f8f', shirt: '#3a7f8c', coat: '#2c6b78', pants: '#37424a',
+        hair: '#2f7f8f', style: 'short', bangs: false, hat: null, female: false, beard: false,
+        glasses: false, expr: 'happy', collar: 'polo', sleeves: 'short', pattern: 'stripe',
+        bag: 'none', build: 0.9, headScale: 1.05, height: 0.98, skin: 0,
+        freckles: false, scarf: null
+      },
       greet: 'Привет! Где заказ? У меня минута, и та уже прошла!',
       ask: 'Кроссовки. Красные. Мне нужно быстрее, чем вы открываете ящик.',
       choices: [
         { label: 'Ускориться и выдать за минуту', hint: '+репутация · быстро', reply: 'Вот это скорость! Почти как моя, но не как моя.', fx: { time: 0.5, rating: 0.06 } },
-        { label: 'Спросить, куда он так спешит', hint: '2 мин', reply: 'За кольцами! Или от доктора Роботника. Одно из двух.', fx: { time: 2, money: 150 } },
+        { label: 'Спросить, куда он так спешит', hint: '2 мин', reply: 'За кольцами! Или убегаю от своего будильника. Одно из двух.', fx: { time: 2, money: 150 } },
         { label: 'Сначала проверить документы', hint: '2 мин · −терпение', reply: 'Документы?! Я же синий ёж, меня все знают!', fx: { time: 2, patience: -0.05 } }
       ],
       reward: { money: 280, rating: 0.03 },
-      findMsg: 'Пасхалка: в ПВЗ забегал Соник.'
+      findMsg: 'Пасхалка: в ПВЗ забегал Ёж Скороход.'
     },
     {
-      id: 'batman', name: 'Тёмный', last: 'рыцарь', from: 'DC', item: 'Плащ с креплением',
-      mood: 'calm', hint: 'Ночной гость в плаще, который не любит свет.',
-      person: { shirt: '#2a2a34', coat: '#14141a', hair: '#101014', female: false, beard: false, glasses: false, hat: null, expr: 'neutral' },
+      id: 'batman', name: 'Полуночный', last: 'страж', from: 'ночной страж', item: 'Плащ с креплением',
+      mood: 'calm', hint: 'Ночной гость в капюшоне и полумаске, который не любит свет.',
+      person: {
+        guest: 'watch', shirt: '#232a3a', coat: '#1a2030', pants: '#1c2230', hair: '#101014',
+        female: false, beard: false, glasses: false, hat: null, expr: 'neutral', evil: true,
+        bangs: false, freckles: false, scarf: null, style: 'short',
+        collar: 'v', sleeves: 'long', pattern: 'plain', bag: 'none',
+        build: 1.06, headScale: 1.0, height: 1.06, skin: 1
+      },
       greet: 'Я не за заказом. Я за справедливостью. Но заказ тоже отдайте.',
       ask: 'Плащ. И чтобы без камер — я тут не был.',
       choices: [
@@ -2524,7 +2640,7 @@
         { label: 'Попросить код получения', hint: '1 мин', reply: 'Код. Разумеется. Никто не верит в ночное правосудие.', fx: { time: 1 } }
       ],
       reward: { money: 400, rating: 0.04 },
-      findMsg: 'Пасхалка: в ПВЗ заходил Тёмный рыцарь.'
+      findMsg: 'Пасхалка: в ПВЗ заходил Полуночный страж.'
     },
     {
       id: 'sheldon', name: 'Шелдон', last: 'Купер', from: 'Теория Большого взрыва', item: 'Комикс в жёсткой упаковке',

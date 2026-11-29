@@ -212,7 +212,10 @@
     ctx.save();
     ctx.fillStyle = 'rgba(8,5,4,0.72)';
     ctx.fillRect(0, 0, 1280, 720);
-    art.panel(ctx, p.x, p.y, p.w, p.h, { bg: 'rgba(30,22,18,0.98)', r: 20, border: 'rgba(255,210,160,0.24)' });
+    art.paper(ctx, p.x, p.y, p.w, p.h, {
+      dark: true, r: 20, step: 26, margin: false, torn: false, tape: false,
+      shadow: 22, seed: 2.2, border: 'rgba(255,210,160,0.24)'
+    });
 
     art.txt(ctx, this.title, p.x + 26, p.y + 40 * (compact ? 1.15 : 1), 22 * ts, '#ffd8a8', 800);
     art.txt(ctx, this.subtitle, p.x + 26, p.y + 58 * (compact ? 1.3 : 1), 12 * ts, 'rgba(255,240,220,0.62)', 600);
@@ -1098,7 +1101,7 @@
         check: function () { return st.shiftOpen; }, target: 'laptop', where: 'терминал'
       },
       {
-        id: 'receive', text: 'На складе (дверь слева) нажмите на коробку и перетащите её в свободную ячейку стеллажа.',
+        id: 'receive', text: 'На складе (дверь слева) нажмите на коробку и перетащите её в свободную ячейку стеллажа. На телефоне можно просто коснуться коробки — она встанет на свободную полку.',
         check: function () { return st.stats.received > 0 && supplyOrders().length === 0; }, where: '← на склад'
       },
       {
@@ -1132,9 +1135,30 @@
       }
     ];
 
-    st.tut = (st.day === 1 && PVZ.state.data && !PVZ.state.data.tutorialSeen)
-      ? { idx: 0, on: true, flash: 0, firstSpawned: false }
+    /* Быстрый старт: первый день пропускает рутину утра, обучение
+       показывает только выдачу. Полное обучение остаётся для тех,
+       кто выключил быстрый старт или зашёл через ?dev=tutorial. */
+    var TUT_QUICK_IDS = ['scan', 'fetch', 'parcel', 'unpack', 'give'];
+    var TUT_STEPS_QUICK = TUT_STEPS.filter(function (step) {
+      return TUT_QUICK_IDS.indexOf(step.id) >= 0;
+    });
+
+    var tutSettings = (PVZ.state.data && PVZ.state.data.settings) || {};
+    // при возобновлении смены cfg.day может быть не передан — берём день из профиля,
+    // иначе обучение второго дня ошибочно считалось бы первым
+    var tutDay = cfg.day || (PVZ.state.data && PVZ.state.data.day) || 1;
+    var quickFirstDay = !!(tutDay === 1 && PVZ.state.data && !PVZ.state.data.tutorialSeen && tutSettings.quickStart);
+    st.tut = (tutDay === 1 && PVZ.state.data && !PVZ.state.data.tutorialSeen)
+      ? {
+        idx: 0, on: true, flash: 0, firstSpawned: false,
+        quick: quickFirstDay,
+        steps: quickFirstDay ? TUT_STEPS_QUICK : TUT_STEPS
+      }
       : null;
+
+    function tutSteps() {
+      return (st.tut && st.tut.steps && st.tut.steps.length) ? st.tut.steps : TUT_STEPS;
+    }
 
     function tutFinish() {
       if (!st.tut) return;
@@ -1149,27 +1173,29 @@
 
     function tutRecompute() {
       if (!st.tut) return;
+      var steps = tutSteps();
       st.tut.idx = 0;
-      for (var tsi = 0; tsi < TUT_STEPS.length; tsi++) {
-        if (TUT_STEPS[tsi].check()) st.tut.idx = tsi + 1; else break;
+      for (var tsi = 0; tsi < steps.length; tsi++) {
+        if (steps[tsi].check()) st.tut.idx = tsi + 1; else break;
       }
     }
 
     function tutUpdate(dt) {
       if (!st.tut || !st.tut.on) return;
       if (st.tut.flash > 0) st.tut.flash = Math.max(0, st.tut.flash - dt);
+      var steps = tutSteps();
       var guard = 0;
-      while (st.tut.idx < TUT_STEPS.length && TUT_STEPS[st.tut.idx].check() && guard++ < TUT_STEPS.length) {
+      while (st.tut.idx < steps.length && steps[st.tut.idx].check() && guard++ < steps.length) {
         st.tut.idx++;
         st.tut.flash = 1.4;
         PVZ.audio.ok();
-        if (st.tut.idx < TUT_STEPS.length) {
-          var nx = TUT_STEPS[st.tut.idx];
+        if (st.tut.idx < steps.length) {
+          var nx = steps[st.tut.idx];
           var ntx = typeof nx.text === 'function' ? nx.text() : nx.text;
-          msg('Обучение · шаг ' + (st.tut.idx + 1) + '/' + TUT_STEPS.length + ': ' + ntx, 'info');
+          msg('Обучение · шаг ' + (st.tut.idx + 1) + '/' + steps.length + ': ' + ntx, 'info');
         }
       }
-      if (st.tut.idx >= TUT_STEPS.length) tutFinish();
+      if (st.tut.idx >= steps.length) tutFinish();
     }
 
     function tutTargetRect(step) {
@@ -1188,19 +1214,22 @@
 
     function drawTutorial(ctx) {
       if (!st.tut || !st.tut.on) return;
-      var step = TUT_STEPS[st.tut.idx];
+      var steps = tutSteps();
+      var step = steps[st.tut.idx];
       if (!step) return;
       var p = tutPanel();
       var ts = art.compact ? 1.6 : 1;
-      art.panel(ctx, p.x, p.y, p.w, p.h, { bg: 'rgba(26,32,30,0.96)', r: 16, border: 'rgba(140,220,200,0.35)' });
-      art.txt(ctx, 'ОБУЧЕНИЕ · ПЕРВАЯ СМЕНА', p.x + 18, p.y + 24 * (art.compact ? 1.2 : 1), 11 * ts, '#9fd6c6', 800);
-      art.txt(ctx, (st.tut.idx + 1) + ' / ' + TUT_STEPS.length, p.x + p.w - 18, p.y + 24 * (art.compact ? 1.2 : 1), 11 * ts, '#ffd479', 800, 'right');
+      art.paper(ctx, p.x, p.y, p.w, p.h, {
+        r: 12, step: 18, margin: false, tape: true, torn: false, shadow: 8, seed: 1.9
+      });
+      art.txt(ctx, 'ОБУЧЕНИЕ · ПЕРВАЯ СМЕНА', p.x + 18, p.y + 24 * (art.compact ? 1.2 : 1), 11 * ts, '#7a3b2e', 800);
+      art.txt(ctx, (st.tut.idx + 1) + ' / ' + steps.length, p.x + p.w - 18, p.y + 24 * (art.compact ? 1.2 : 1), 11 * ts, '#9a6a1f', 800, 'right');
       var tx = typeof step.text === 'function' ? step.text() : step.text;
-      wrap(ctx, tx, p.x + 18, p.y + (art.compact ? 58 : 50), p.w - 36, 12.5 * ts, '#f2e8da', 600, 16 * ts);
-      if (step.where) art.txt(ctx, step.where, p.x + 18, p.y + p.h - 40, 11 * ts, 'rgba(255,210,150,0.75)', 700);
+      wrap(ctx, tx, p.x + 18, p.y + (art.compact ? 58 : 50), p.w - 36, 12.5 * ts, '#33404b', 600, 16 * ts);
+      if (step.where) art.txt(ctx, step.where, p.x + 18, p.y + p.h - 40, 11 * ts, 'rgba(122,59,46,0.78)', 700);
       var sk = tutSkipRect();
       var skh = U.hit(sk, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
-      art.txt(ctx, 'Пропустить обучение', sk.x + sk.w, sk.y + 16, 11 * ts, skh ? '#ffd8a8' : 'rgba(200,235,225,0.5)', 700, 'right');
+      art.txt(ctx, 'Пропустить обучение', sk.x + sk.w, sk.y + 16, 11 * ts, skh ? '#b8564a' : 'rgba(70,82,92,0.55)', 700, 'right');
 
       var tr = tutTargetRect(step);
       if (tr) {
@@ -1598,20 +1627,18 @@
       var info = THREAT_INFO[threatKey(th)];
       var r = threatBannerRect();
       var pulse = 0.55 + 0.45 * Math.sin(st.t * 5);
-      ctx.save();
-      ctx.shadowColor = 'rgba(255,80,40,' + (0.35 + pulse * 0.3) + ')';
-      ctx.shadowBlur = 22;
-      art.panel(ctx, r.x, r.y, r.w, r.h, { bg: 'rgba(48,14,10,0.96)', r: 16, border: 'rgba(255,120,90,' + (0.35 + pulse * 0.3) + ')' });
-      ctx.restore();
-      art.txt(ctx, info.title, r.x + 18, r.y + 26, 16, info.color, 900);
+      art.paper(ctx, r.x, r.y, r.w, r.h, {
+        r: 14, step: 18, margin: false, torn: false, tape: false, shadow: 12, seed: 8.3
+      });
+      art.strokeRR(ctx, r.x, r.y, r.w, r.h, 14, 'rgba(184,86,74,' + (0.55 + pulse * 0.3) + ')', 2.2);
+      art.txt(ctx, info.title, r.x + 18, r.y + 26, 16, '#b8564a', 900);
       var left = Math.max(0, th.limit - th.t);
-      art.bar(ctx, r.x + r.w - 154, r.y + 18, 136, 9, left / th.limit, left < 10 ? '#ff5a32' : '#ffb347', 'rgba(0,0,0,0.45)');
-      art.txt(ctx, Math.ceil(left) + ' с', r.x + r.w - 18, r.y + 27, 11, '#ffd8c8', 800, 'right');
-      wrap(ctx, info.hint, r.x + 18, r.y + 50, r.w - 150, 11.5, 'rgba(255,235,225,0.8)', 600, 14);
+      art.bar(ctx, r.x + r.w - 154, r.y + 18, 136, 9, left / th.limit, left < 10 ? '#b8564a' : '#c07832', 'rgba(90,80,60,0.18)');
+      art.txt(ctx, Math.ceil(left) + ' с', r.x + r.w - 18, r.y + 27, 11, '#7a3b2e', 800, 'right');
+      wrap(ctx, info.hint, r.x + 18, r.y + 50, r.w - 150, 11.5, '#5a4a42', 600, 14);
       var chip = { x: r.x + r.w - 130, y: r.y + 44, w: 112, h: 26 };
       var hov = U.hit(chip, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
-      art.fillRR(ctx, chip.x, chip.y, chip.w, chip.h, 8, hov ? 'rgba(242,153,74,0.95)' : 'rgba(255,255,255,0.12)');
-      art.txt(ctx, 'Телефон ▸', chip.x + chip.w / 2, chip.y + 18, 11, hov ? '#2a1a10' : '#ffe9d8', 700, 'center');
+      art.button(ctx, chip, 'Телефон ▸', { hover: hov, paper: true, size: 10, r: 8 });
     }
 
 
@@ -2059,6 +2086,33 @@
       }
     }
 
+    /* Первый день без рутины: свет включён, приложения стоят, поставка
+       уже на полках, смена открыта и дверь открыта. Игрок сразу учится
+       выдаче — самому интересному — а не приёмке и терминалу. */
+    function quickStartFirstDay() {
+      if (!st.tut || !st.tut.quick || st.phase !== 'morning') return false;
+      PVZ.apps.CORE.forEach(function (id) {
+        if (!PVZ.state.hasApp(id)) PVZ.state.data.apps.push(id);
+      });
+      supplyOrders().slice().forEach(function (o) {
+        var cell = sys.assignCell(st.orders, o.size);
+        if (!cell) return;
+        o.cell = cell;
+        o.state = 'stored';
+        st.stats.received++;
+        st.stats.revenue += TARIFF.receive;
+        PVZ.state.addMoney(TARIFF.receive);
+      });
+      startPhase('day', true);
+      st.spawnT = 1.2;
+      if (PVZ.state.data) {
+        PVZ.state.data.phase = 'day';
+        PVZ.state.save();
+      }
+      msg('Быстрый старт: зал готов, поставка на полках. Первый покупатель уже идёт, а вечером заглянет мафия за долгом.', 'good');
+      return true;
+    }
+
     /* ---------------- покупатели ---------------- */
     /* Поток людей: первая смена — редкие гости, к десятой — плотная очередь.
        22 секунды на первой смене, ~18 на второй, ~10 на пятой и ~3,5 к десятой.
@@ -2133,7 +2187,8 @@
         c.moodLabel = 'гость из другого мира';
         c.moodIcon = '✨';
         if (egg.person) {
-          Object.keys(egg.person).forEach(function (k) { if (egg.person[k] != null) c[k] = egg.person[k]; });
+          // null тоже значим: «шапки нет» должно отменять случайную шапку покупателя
+          Object.keys(egg.person).forEach(function (k) { if (egg.person[k] !== undefined) c[k] = egg.person[k]; });
         }
         c.phone = 'smart';
         c.phoneLabel = 'смартфон';
@@ -2200,7 +2255,7 @@
             st.stats.referred++;
             msg('По рекомендации от ' + referredBy + ' зашёл(ла) ' + ch.name + '.', 'good');
           } else if (c.castNew) {
-            msg('Новое лицо: ' + ch.name + ' — ' + ch.role + '. С ним можно поговорить у стойки.', 'info');
+            msg('Новое лицо: ' + ch.name + ' — ' + ch.role + '. Подойдёт к стойке и ' + (ch.female ? 'сама' : 'сам') + ' заговорит.', 'info');
           } else if (ch.align === 'bad' && U.chance(0.55)) {
             msg(ch.name + ' снова в зале. С ним лучше держать ухо востро.', 'bad');
           }
@@ -2245,7 +2300,7 @@
       var mood = sys.mood(c.mood);
       var base = kind === 'resolve' ? 0.03 : kind === 'shady' ? 0.005 : kind === 'cat_story' ? 0.008 : kind === 'story' ? 0.017 : kind === 'return' ? 0.022 : kind === 'question' ? 0.018 : kind === 'guest' ? 0.008 : 0.024;
       c.patienceRate = base / mood.patience * patienceScale(st.day) * (mod.patience || 1) * (st.mods.patience || 1) *
-        (st.rush && st.rush.on ? 0.78 : 1);
+        (st.rush && st.rush.on ? 0.78 : 1) * PVZ.state.patienceFactor();
 
       if (kind === 'pickup') {
         var pool = availableOrdersFor();
@@ -2263,7 +2318,8 @@
           c.parcels = chosen.length;
           c.codSum = chosen.reduce(function (s, o) { return s + (o.cod ? o.codSum : 0); }, 0);
           c.docs = chosen.some(function (o) { return o.docs; });
-          c.wantsFitting = chosen.length === 1 && order.kind === 'clothes' && U.chance(0.72);
+          var dressy = /платье|юбк|сарафан/i.test(order.item);
+          c.wantsFitting = chosen.length === 1 && order.kind === 'clothes' && !(!c.female && dressy) && U.chance(0.72);
           c.ask = 'Заказ ' + order.code + ', ' + order.item.toLowerCase() + '.';
           // для обучения первый покупатель — максимально простой
           if (tutPick) { c.codSum = 0; c.docs = false; c.wantsFitting = false; }
@@ -2292,6 +2348,7 @@
       c.atT = 0;
       c.arrivedT = 0;
       c.arrived = false;
+      c.enterAlpha = c.enterAlpha == null ? 0 : c.enterAlpha;
       c.patience = Math.max(0.5, c.patience);
       if (st.friendCoffee) {
         st.friendCoffee = false;
@@ -2311,6 +2368,10 @@
         c.bubble = hi || U.pick(mood.greet);
       }
       c.bubbleAlpha = 0;
+      // через пару секунд покупатель сам начнёт разговор, если игрок не занят
+      c.autoTalkT = U.rand(2.8, 4.2);
+      c.autoTalked = false;
+      c.bagOffered = false;
       st.bellRinging = 0;
     }
 
@@ -2345,7 +2406,7 @@
         var s = QUEUE_SLOTS[Math.min(qi, QUEUE_SLOTS.length - 1)];
         moveTo(c, s.x, s.gy, s.h * c.height, dt, 5.0);
         c.walking = c.moving;
-        c.enterAlpha = Math.min(1, (c.enterAlpha == null ? 1 : c.enterAlpha) + dt * 3.2);
+        c.enterAlpha = Math.min(1, (c.enterAlpha == null ? 0 : c.enterAlpha) + dt * 3.2);
         if (c.bubble) c.bubbleAlpha = Math.min(1, (c.bubbleAlpha || 0) + dt * 3.5);
         st.crowd.push({ person: c, x: c.vx, gy: c.vgy, h: c.vh, walking: c.moving, mood: qi === 0 ? c.moodIcon : null, small: true, bubbleAlpha: 0, alpha: c.enterAlpha });
       }
@@ -2354,24 +2415,31 @@
         var c = st.customer;
         moveTo(c, 625, 800, 580 * c.height, dt, 3.4);
         c.walking = c.moving;
-        c.enterAlpha = Math.min(1, (c.enterAlpha == null ? 1 : c.enterAlpha) + dt * 3.2);
+        c.enterAlpha = Math.min(1, (c.enterAlpha == null ? 0 : c.enterAlpha) + dt * 3.2);
         if (!c.moving) c.arrivedT = (c.arrivedT || 0) + dt;
         c.arrived = !c.moving && c.arrivedT > 0.25;
         if (c.bubble) c.bubbleAlpha = Math.min(1, (c.bubbleAlpha || 0) + dt * 4);
         st.crowd.push({
           person: c, x: c.vx, gy: c.vgy, h: c.vh, walking: c.moving, alpha: c.enterAlpha,
           // стопы за прилавком не видны — фигуру приподнимаем, чтобы над стойкой были плечи
-          lift: 0.075,
-          mood: c.arrived ? c.moodIcon : null, bubbleAlpha: c.bubbleAlpha
+          lift: 0.075, focus: !c.moving,
+          mood: c.arrived ? c.moodIcon : null, bubbleAlpha: c.bubbleAlpha,
+          // мягкая подсказка: человек хочет заговорить, но ещё ждёт своей минуты
+          talkCue: !c.autoTalked && !(st.tut && st.tut.on) && c.kind !== 'guest' && c.kind !== 'special' && c.kind !== 'fitting-back'
         });
       }
 
       for (var i = st.leavers.length - 1; i >= 0; i--) {
         var l = st.leavers[i];
         l.t += dt;
+        if (l.alpha == null) l.alpha = 1;
+        if (l.t > 1.0) l.alpha = Math.max(0, 1 - (l.t - 1.0) / 1.35);
         moveTo(l, 1200, 480, 280, dt, 4.2);
-        st.crowd.push({ person: l.person, x: l.vx, gy: l.vgy, h: l.vh, walking: l.moving, leaving: true, alpha: 1, bubbleAlpha: l.person.bubbleAlpha || 0 });
-        if (l.t > 2.6 && !l.moving) st.leavers.splice(i, 1);
+        st.crowd.push({
+          person: l.person, x: l.vx, gy: l.vgy, h: l.vh, walking: l.moving,
+          leaving: true, alpha: l.alpha, bubbleAlpha: (l.person.bubbleAlpha || 0) * l.alpha
+        });
+        if (l.alpha <= 0.02) st.leavers.splice(i, 1);
       }
     }
 
@@ -2428,7 +2496,7 @@
           st.stats.revenue += 30;
           st.stats.refBonus += 30;
           PVZ.state.addRating(0.02);
-          msg('Клиент пришёл по рекомендации — +30 ₽ и плюс к репутации.', 'good');
+          msg('Новый клиент по рекомендации — +30 ₽ и плюс к репутации.', 'good');
         }
       }
       c.bubbleAlpha = 1;
@@ -2633,12 +2701,22 @@
     }
 
     /* ---------------- диалоги у стойки ---------------- */
+    /* Покупатель больше не прячет разговор за отдельным пунктом меню:
+       подошёл к стойке — сам начинает беседу. Игрок может ответить или
+       сразу вернуться к выдаче. */
     function onCustomerTap() {
       var c = st.customer;
       if (!c) { msg('За стойкой никого нет. Следующий подойдёт сам.'); return; }
       if (st.qte || st.dlg || st.terminal || st.phone || st.laptop) return;
       if (c.moving || !c.arrived) { msg('Покупатель ещё подходит к стойке…'); return; }
       c.atT = 0;
+      // тап по покупателю — сразу к делу; беседу он заводит сам, если постоять
+      openCustomerMain(c);
+    }
+
+    /* Основное действие у стойки: выдача, возврат, вопрос и т.д. */
+    function openCustomerMain(c) {
+      if (!c || c !== st.customer || c.state === 'leaving') return;
       if (c.kind === 'guest') { openEgg(c); return; }
       if (c.kind === 'special') { openSpecial(c); return; }
       if (c.kind === 'pickup') { pickupDialog(c); return; }
@@ -2653,13 +2731,62 @@
       if (c.kind === 'story') { openStory(c, 0); return; }
     }
 
+    /* Покупатель сам начинает разговор: сначала личная история постоянного
+       персонажа, потом общая тема. В диалоге всегда есть выход к работе. */
+    function startAutoTalk(c) {
+      if (!c || c.autoTalked) return false;
+      if (c.moving || !c.arrived) return false;
+      if (st.tut && st.tut.on) return false;
+      // у особых гостей и сюжетных сценок свой сценарий
+      if (c.kind === 'guest' || c.kind === 'special' || c.kind === 'npc' ||
+        c.kind === 'shady' || c.kind === 'cat_story' || c.kind === 'story' ||
+        c.kind === 'fitting-back') return false;
+      c.autoTalked = true;
+
+      var personal = castTalkChoice(c, function () { openCustomerMain(c); }, true);
+      if (personal) {
+        PVZ.audio.ui();
+        personal.cb();
+        return true;
+      }
+      if (!PVZ.talks) return false;
+      var topic = c.talkTopic || PVZ.talks.pickTopic(PVZ.state.data);
+      if (!topic) return false;
+      c.talkTopic = topic;
+      PVZ.audio.ui();
+      openTalk(c, topic, 0, topic.open, function () { openCustomerMain(c); }, true);
+      return true;
+    }
+
+    /* Если игрок не занят, через пару секунд покупатель заговорит первым. */
+    function maybeAutoTalk(dt) {
+      var c = st.customer;
+      if (!c || c.autoTalked) return false;
+      if (st.tut && st.tut.on) return false;
+      if (!st.shiftOpen || st.phase !== 'day') return false;
+      // разговор завязывается только у стойки: из склада или зала покупатель не кричит
+      if (st.view !== 'counter') return false;
+      if (st.arrest || st.qte || st.dlg || st.terminal || st.phone || st.laptop || st.unpack) return false;
+      if (c.moving || !c.arrived) return false;
+      if (c.autoTalkT == null) c.autoTalkT = U.rand(2.8, 4.2);
+      c.autoTalkT -= dt;
+      if (c.autoTalkT > 0) return false;
+      if (c.kind === 'guest' || c.kind === 'special' || c.kind === 'npc' ||
+        c.kind === 'shady' || c.kind === 'cat_story' || c.kind === 'story' ||
+        c.kind === 'fitting-back') {
+        c.autoTalked = true;
+        return false;
+      }
+      return startAutoTalk(c);
+    }
+
     function openPickupDialog(c) {
       var order = isMine(c, st.held) ? orderById(st.held.id) : firstOrderFor(c);
       if (!order) { finishPickup(c); return; }
       var mood = sys.mood(c.mood);
       var clothes = order.kind === 'clothes';
       var left = customerOrders(c).length;
-      var react = PVZ.serve ? PVZ.serve.itemLine(order) + ' ' : '';
+      var react = PVZ.serve ? sys.genderText(PVZ.serve.itemLine(order), c.female) + ' ' : '';
       var text = react + 'Заказ ' + order.code + ' — «' + order.item + '», ' + U.fmtMoney(order.price) + '. ' +
         (c.codSum ? 'К оплате при получении: ' + U.fmtMoney(c.codSum) + ' (наша комиссия ' + U.fmtMoney(TARIFF.cod) + '). ' : '') +
         (c.docs ? 'Нужно сверить документ. ' : '') +
@@ -2667,11 +2794,10 @@
         U.pick(['Проверьте, пожалуйста.', 'Распишитесь в приложении.']);
       if (mood.id === 'hurry') text += ' Только быстрее, пожалуйста.';
       if (mood.id === 'chatty') text += ' А я вам сейчас расскажу, как я заказывала…';
+      if (mood.id === 'courier') text += ' Мне ещё полгорода объехать.';
+      if (mood.id === 'night') text += ' Извините, если я клюю носом.';
 
       var choices = [];
-      // личная история персонажа — главный «крючок» разговора, поэтому она
-      // стоит сразу после выдачи, а не в конце стопки
-      var personal = castTalkChoice(c, function () { openPickupDialog(c); });
       // основное действие
       choices.push({
         label: left > 1 ? 'Отдать товар и взяться за следующую' : 'Отдать товар: ' + order.item,
@@ -2707,8 +2833,6 @@
           deliver();
         }
       });
-      if (personal) choices.push(personal);
-
       // проверка документа
       if (c.docs) {
         choices.push({
@@ -2735,19 +2859,7 @@
         }
       });
 
-      // болтовня / торопливость — у каждого свой характер
-      if (!personal && (mood.id === 'chatty' || mood.id === 'elder' || mood.id === 'vip' || mood.id === 'kid')) {
-        choices.push({
-          label: mood.id === 'kid' ? 'Похвалить ребёнка за терпение' : 'Поболтать с покупателем',
-          hint: '3 мин · +репутация · +терпение',
-          fx: { time: 3, rating: 0.06, patience: 0.18 },
-          cb: function () {
-            c.bubble = U.pick(mood.talk);
-            msg('Тёплый разговор: клиент доволен, но время идёт.', 'good');
-            openPickupDialog(c);
-          }
-        });
-      }
+      // торопливость — у каждого свой характер
       if (mood.id === 'hurry' || mood.id === 'grumpy') {
         choices.push({
           label: 'Поторопить клиента и ускориться',
@@ -2760,23 +2872,26 @@
         });
       }
 
-      // допродажа
-      choices.push({
-        label: 'Предложить пакет за 30 ₽',
-        hint: '+30 ₽ · 1 мин',
-        fx: { time: 1, money: 30 },
-        cb: function () {
-          if (U.chance(0.65)) {
-            msg('Пакет продан: +30 ₽.', 'good');
-          } else {
-            PVZ.state.addMoney(-30);
-            st.stats.revenue -= 30;
-            msg('Клиент отказался — вы всё равно записали продажу, пришлось отменить.', 'bad');
-            PVZ.state.addRating(-0.01);
+      // допродажа: один раз за визит, иначе пакет можно было продавать бесконечно
+      if (!c.bagOffered) {
+        choices.push({
+          label: 'Предложить пакет за 30 ₽',
+          hint: '+30 ₽ · 1 мин',
+          fx: { time: 1, money: 30 },
+          cb: function () {
+            c.bagOffered = true;
+            if (U.chance(0.65)) {
+              msg('Пакет продан: +30 ₽.', 'good');
+            } else {
+              PVZ.state.addMoney(-30);
+              st.stats.revenue -= 30;
+              msg('Клиент отказался — вы всё равно записали продажу, пришлось отменить.', 'bad');
+              PVZ.state.addRating(-0.01);
+            }
+            openPickupDialog(c);
           }
-          openPickupDialog(c);
-        }
-      });
+        });
+      }
 
       // примерка
       if (clothes && c.wantsFitting && !c.fittingDone && left === 1) {
@@ -2785,13 +2900,6 @@
           hint: 'примерочная · +прибыль',
           cb: function () { st.held = null; sendToFitting(c, order); }
         });
-      }
-
-      // живой разговор: клиент человек, а не сканер кода.
-      // если вариантов уже много, разговор не добавляем — иначе стопка не влезет
-      if (!personal && choices.length < 6) {
-        var talk = talkChoice(c, function () { openPickupDialog(c); });
-        if (talk) choices.push(talk);
       }
 
       // отмена
@@ -2846,11 +2954,11 @@
             }
             st.moment = null;
             if (c) {
-              c.bubble = ch.reply || 'Спасибо!';
+              c.bubble = sys.genderText(ch.reply, c.female) || 'Спасибо!';
               c.bubbleAlpha = 0;
               c.expr = 'happy';
             }
-            msg(ch.reply || 'Покупатель доволен.', 'good');
+            msg(sys.genderText(ch.reply, c.female) || 'Покупатель доволен.', 'good');
             PVZ.audio.ok();
             proceed();
           }
@@ -2861,7 +2969,7 @@
         person: c,
         role: 'выдача · ' + (m.title || 'товар'),
         mood: c.moodIcon + ' ' + c.moodLabel,
-        text: m.text,
+        text: sys.genderText(m.text, c.female),
         choices: choices
       });
     }
@@ -2924,7 +3032,16 @@
     }
 
     function releaseCounterCustomer(c) {
-      if (st.customer === c) { st.customer = null; st.nextT = 1.2; }
+      if (st.customer === c) {
+        // уходит в примерочную: оставляем плавно уходящего «двойника»,
+        // а сам объект клиента вернётся из кабинета позже
+        var ghost = {};
+        Object.keys(c).forEach(function (k) { ghost[k] = c[k]; });
+        ghost.bubbleAlpha = 0;
+        st.leavers.push({ person: ghost, vx: c.vx, vgy: c.vgy, vh: c.vh, t: 0 });
+        st.customer = null;
+        st.nextT = 1.2;
+      }
       st.held = null;
     }
 
@@ -2940,6 +3057,10 @@
       c.vx = 1050;
       c.vgy = 496;
       c.vh = 320 * c.height;
+      c.enterAlpha = 0;
+      c.arrived = false;
+      c.arrivedT = 0;
+      c.moving = true;
       st.queue.unshift(c);
       if (!st.customer) st.nextT = 0.6;
       st.bellRinging = 1;
@@ -2984,7 +3105,7 @@
         if (bonus) {
           PVZ.state.addMoney(bonus);
           st.stats.revenue += bonus;
-          msg('Клиент доволен примеркой: +' + bonus + ' ₽.', 'good');
+          msg((c.female ? 'Клиентка довольна примеркой' : 'Клиент доволен примеркой') + ': +' + bonus + ' ₽.', 'good');
         }
         giveTip(c);
         st.moment = null;
@@ -3359,14 +3480,18 @@
         ? '⚠ ' + d.name + ' ' + (d.last || '') + ' буянит в зале'
         : '★ ' + d.name + ' ' + (d.last || '') + ' — ' + d.role;
       var w = Math.min(640, art.txtW(ctx, label, 15, 800) + 50);
-      art.panel(ctx, 640 - w / 2, 78, w, 38, {
-        bg: d.danger ? 'rgba(120,32,22,0.93)' : 'rgba(40,32,24,0.92)',
-        r: 19,
-        border: d.danger ? 'rgba(255,120,70,0.55)' : 'rgba(255,214,150,0.35)'
+      w = Math.ceil(w / 16) * 16;
+      var by = 104;
+      var bh = d.danger ? 58 : 38;
+      var bx = art.compact ? Math.max(600, 1280 - w - 24) : 640 - w / 2;
+      art.paper(ctx, bx, by, w, bh, {
+        r: 18, step: 18, margin: false, torn: false, tape: false, shadow: 8, seed: 4.1
       });
-      art.txt(ctx, label, 640, 102, 15, d.danger ? '#ffd0b0' : '#ffe0b0', 800, 'center');
+      art.strokeRR(ctx, bx, by, w, bh, 18, d.danger ? 'rgba(184,86,74,0.6)' : 'rgba(120,95,70,0.4)', d.danger ? 2 : 1.2);
+      var cx = bx + w / 2;
+      art.txt(ctx, label, cx, by + 24, 15, d.danger ? '#b8564a' : '#7a3b2e', 800, 'center');
       if (d.danger) {
-        art.txt(ctx, 'Дождитесь его у стойки и нажмите на него — успокойте', 640, 128, 11, 'rgba(255,214,180,0.75)', 600, 'center');
+        art.txt(ctx, 'Дождитесь его у стойки и нажмите на него — успокойте', cx, by + 46, 11, 'rgba(90,74,66,0.8)', 600, 'center');
       }
     }
 
@@ -3425,7 +3550,7 @@
               openReturn(c);
             }
           }
-        ].concat(talkChoice(c, function () { openReturn(c); }) || [])
+        ]
       });
     }
 
@@ -3443,7 +3568,7 @@
               PVZ.state.addMoney(money);
               st.stats.revenue += money;
               c.expr = 'happy';
-              msg('Клиент доволен: «' + o.reply + '» +' + money + ' ₽ за консультацию', 'good');
+              msg((c.female ? 'Клиентка довольна' : 'Клиент доволен') + ': «' + o.reply + '» +' + money + ' ₽ за консультацию', 'good');
               leaveCustomer(c, true);
             } else {
               c.expr = 'annoyed';
@@ -3452,8 +3577,6 @@
           }
         };
       });
-      var talk = talkChoice(c, function () { openQuestion(c, q); });
-      if (talk) choices.push(talk);
       openDialog({ name: c.name + ' ' + c.last, person: c, role: 'вопрос', mood: c.moodIcon + ' ' + c.moodLabel, text: q.q, choices: choices });
     }
 
@@ -3534,7 +3657,7 @@
 
     function takeCat(c, name) {
       var pool = ['ginger', 'gray', 'black', 'white'];
-      if (PVZ.state.premiumHas && PVZ.state.premiumHas('catSkins')) pool = pool.concat(['siam', 'tuxedo', 'calico', 'blue']);
+      if (PVZ.state.catSkinsAccess && PVZ.state.catSkinsAccess()) pool = pool.concat(['siam', 'tuxedo', 'calico', 'blue']);
       var fur = U.pick(pool);
       PVZ.state.data.cat = { name: name || 'Мурзик', fur: fur, takenDay: st.day, petDay: 0 };
       PVZ.state.data.catStory = 'taken';
@@ -4152,7 +4275,7 @@
               openResolve(c);
             }
           }
-        ].concat(talkChoice(c, function () { openResolve(c); }) || [])
+        ]
       });
     }
 
@@ -4195,7 +4318,7 @@
               leaveCustomer(c, true);
             }
           }
-        ].concat(talkChoice(c, function () { openLate(c); }) || [])
+        ]
       });
     }
 
@@ -4468,37 +4591,20 @@
     }
 
     function openDialog(opts) {
+      if (opts && opts.text && opts.person && opts.person.female != null) {
+        opts.text = sys.genderText(opts.text, !!opts.person.female);
+      }
       st.dlg = new sys.Dialogue(opts);
       // разговор с мафией сразу перебивает радио страшной темой
       if (opts && opts.scary && PVZ.music && PVZ.music.snapMood) PVZ.music.snapMood('scary');
     }
 
     /* ---------------- живые разговоры у стойки ---------------- */
-    /* Любой покупатель может поболтать: две реплики, выбор игрока,
-       ответ клиента. Темы и тексты лежат в talks.js. */
-    function talkChoice(c, resume) {
-      if (!c) return null;
-      // сначала — личная история персонажа, общие темы остаются на потом
-      var personal = castTalkChoice(c, resume);
-      if (personal) return personal;
-      if (!PVZ.talks) return null;
-      var topic = c.talkTopic || PVZ.talks.pickTopic(PVZ.state.data);
-      if (!topic) return null;
-      c.talkTopic = topic;
-      return {
-        label: 'Поболтать: ' + topic.title,
-        hint: 'разговор · 2–4 мин',
-        cb: function () {
-          PVZ.talks.markTopic(PVZ.state.data, topic.id);
-          PVZ.state.save();
-          PVZ.audio.ui();
-          openTalk(c, topic, 0, topic.open, resume);
-        }
-      };
-    }
+    /* Покупатель начинает беседу сам, а игрок отвечает репликами.
+       Темы и тексты лежат в talks.js. */
 
     /* ---- личная история постоянного персонажа ---- */
-    function castTalkChoice(c, resume) {
+    function castTalkChoice(c, resume, canSkip) {
       if (!c || !c.castId || !PVZ.cast || !PVZ.state.data) return null;
       var ch = PVZ.cast.byId(c.castId);
       if (!ch) return null;
@@ -4511,7 +4617,7 @@
         hint: ch.role + ' · ' + PVZ.cast.relLabel(rel),
         cb: function () {
           PVZ.audio.ui();
-          openCastBeat(c, ch, beat, 0, beat.open, resume);
+          openCastBeat(c, ch, beat, 0, beat.open, resume, canSkip);
         }
       };
     }
@@ -4522,7 +4628,7 @@
       if (fx.proof) PVZ.state.mafiaAdd('proof', fx.proof);
     }
 
-    function openCastBeat(c, ch, beat, stage, text, resume) {
+    function openCastBeat(c, ch, beat, stage, text, resume, canSkip) {
       var step = beat.steps[stage];
       if (!step) { finishCastBeat(c, ch, beat, text, resume); return; }
       var choices = step.choices.map(function (pick) {
@@ -4534,11 +4640,19 @@
             if (pick.rel) PVZ.cast.addRel(ch.id, pick.rel);
             castFx(pick.fx);
             var next = stage + 1;
-            if (next < beat.steps.length) openCastBeat(c, ch, beat, next, pick.reply, resume);
+            if (next < beat.steps.length) openCastBeat(c, ch, beat, next, pick.reply, resume, canSkip);
             else finishCastBeat(c, ch, beat, pick.reply, resume);
           }
         };
       });
+      // покупатель заговорил сам — у игрока всегда есть вежливый выход к работе
+      if (canSkip) {
+        choices.push({
+          label: 'Сначала по делу',
+          hint: 'покупатель подождёт',
+          cb: function () { if (resume) resume(); }
+        });
+      }
       openDialog({
         name: ch.name + ' ' + (ch.last || ''),
         person: c,
@@ -4587,7 +4701,7 @@
       PVZ.state.save();
     }
 
-    function openTalk(c, topic, stage, text, resume) {
+    function openTalk(c, topic, stage, text, resume, canSkip) {
       var step = topic.steps[stage];
       if (!step) { openTalkEnd(c, topic, text, resume); return; }
       var choices = step.choices.map(function (ch) {
@@ -4597,23 +4711,35 @@
           fx: ch.fx,
           cb: function () {
             var next = stage + 1;
-            if (next < topic.steps.length) openTalk(c, topic, next, ch.reply, resume);
+            if (next < topic.steps.length) openTalk(c, topic, next, ch.reply, resume, canSkip);
             else openTalkEnd(c, topic, ch.reply, resume);
           }
         };
       });
+      // покупатель заговорил сам — у игрока всегда есть вежливый выход к работе
+      if (canSkip) {
+        choices.push({
+          label: 'Сначала по делу',
+          hint: 'покупатель подождёт',
+          cb: function () { if (resume) resume(); }
+        });
+      }
       openDialog({
         name: c.name + ' ' + c.last,
         person: c,
         role: 'покупатель · ' + (topic.cat || 'разговор'),
         mood: c.moodIcon + ' ' + c.moodLabel,
-        text: text,
+        text: sys.genderText(text, c.female),
         choices: choices
       });
     }
 
     function openTalkEnd(c, topic, reply, resume) {
       if (!c.talkDone) {
+        c.talkDone = true;
+        // тема считается обсуждённой только после финала: если игрок сразу
+        // вернулся к работе, разговор достанется следующему покупателю
+        if (PVZ.talks && topic && topic.id) PVZ.talks.markTopic(PVZ.state.data, topic.id);
         c.talkDone = true;
         c.expr = 'happy';
         var reward = topic.reward || {};
@@ -4626,7 +4752,7 @@
         person: c,
         role: 'покупатель',
         mood: c.moodIcon + ' ' + c.moodLabel,
-        text: reply + (topic.end ? ' ' + topic.end : ''),
+        text: sys.genderText(reply, c.female) + (topic.end ? ' ' + sys.genderText(topic.end, c.female) : ''),
         choices: [{
           label: 'Вернуться к работе',
           hint: 'разговор сблизил',
@@ -4723,7 +4849,7 @@
             if (!beat.idle) PVZ.talks.markBeat(npc.id, beat.id);
             if (ch.unlock) {
               PVZ.talks.unlockContact(npc.id);
-              msg((ch.note || (npc.name + ' оставил номер телефона.')) + ' Теперь он есть в «Мессенджере».', 'good');
+              msg((ch.note || (npc.name + (npc.female ? ' оставила' : ' оставил') + ' номер телефона.')) + ' Контакт есть в «Мессенджере».', 'good');
             } else if (ch.note) {
               msg(ch.note, 'good');
             }
@@ -5486,7 +5612,10 @@
         ctx.save();
         ctx.fillStyle = 'rgba(8,5,4,0.62)';
         ctx.fillRect(0, 0, 1280, 720);
-        art.panel(ctx, p.x, p.y, p.w, p.h, { bg: 'rgba(22,26,28,0.98)', r: 18, border: 'rgba(140,210,190,0.3)' });
+        art.paper(ctx, p.x, p.y, p.w, p.h, {
+          dark: true, r: 18, step: 24, margin: false, torn: false, tape: false,
+          shadow: 20, seed: 3.4, border: 'rgba(140,210,190,0.3)'
+        });
 
         art.fillRR(ctx, p.x, p.y, p.w, 54, 18, 'rgba(30,58,56,0.95)');
         var termFit = art.fitTxt(ctx, PVZ.state.title() + ' · ТЕРМИНАЛ СОТРУДНИКА', 460, 15, 800, 9);
@@ -5641,7 +5770,7 @@
         snake: new PVZ.apps.Snake(),
         memory: new PVZ.apps.Memory(),
         banana: { tab: 'buy' },
-        premium: { tab: 'bundles', modal: null, ad: null, msg: '', msgT: 0 },
+        premium: { tab: 'donate', modal: null, ad: null, msg: '', msgT: 0 },
         chatWith: 'artem',
         cctvCam: 0,
         crmSel: 0,
@@ -5688,7 +5817,13 @@
       if (id === 'snake') { L.mode = 'snake'; L.snake.reset(); return; }
       if (id === 'memory') { L.mode = 'memory'; L.memory.reset(); return; }
       if (id === 'banana') { L.mode = 'banana'; if (!L.banana) L.banana = { tab: 'buy' }; return; }
-      if (id === 'premium') { L.mode = 'premium'; if (!L.premium) L.premium = { tab: 'bundles', modal: null, ad: null, msg: '', msgT: 0 }; return; }
+      if (id === 'premium') {
+        L.mode = 'premium';
+        if (!L.premium) L.premium = { tab: 'donate', modal: null, ad: null, msg: '', msgT: 0 };
+        // возвращаем оплаченное после переустановки игры
+        if (PVZ.apps && PVZ.apps.premiumRestore) PVZ.apps.premiumRestore(L.premium);
+        return;
+      }
       if (id === 'appstore') { L.mode = 'appstore'; L.appstore.tab = 'all'; L.appstore.page = 0; return; }
       if (id === 'chat') {
         L.mode = 'chat';
@@ -6083,10 +6218,12 @@
     /* Насколько смена провалена по плану — это тоже бьёт по рейтингу */
     function planPenalty() {
       var pct = st.plan ? st.stats.served / st.plan : 1;
+      // в спокойном режиме невыполненный план бьёт вдвое мягче
+      var soft = PVZ.state.isCalm() ? 0.5 : 1;
       if (pct >= 0.85) return 0;
-      if (pct >= 0.6) return -0.06;
-      if (pct >= 0.35) return -0.12;
-      return -0.2;
+      if (pct >= 0.6) return -0.06 * soft;
+      if (pct >= 0.35) return -0.12 * soft;
+      return -0.2 * soft;
     }
 
     /* Забег проигран: пункт закрывают */
@@ -6123,14 +6260,16 @@
     function checkRunState() {
       if (st.over || !PVZ.state.data) return false;
       var rating = PVZ.state.data.rating;
-      if (rating <= PVZ.balance.ratingFail) {
+      var failAt = PVZ.state.ratingFail();
+      var warnAt = PVZ.state.ratingWarn();
+      if (rating <= failAt) {
         return failRun('Рейтинг упал до ' + rating.toFixed(2) + ' из 5,00');
       }
-      if (rating < PVZ.balance.ratingWarn && !st.warned) {
+      if (rating < warnAt && !st.warned) {
         st.warned = true;
         PVZ.audio.bad();
-        msg('Рейтинг ' + rating.toFixed(2) + ' — ниже ' + PVZ.balance.ratingWarn.toFixed(2) + '. Ещё пара жалоб, и пункт закроют.', 'bad');
-      } else if (rating >= PVZ.balance.ratingWarn + 0.15) {
+        msg('Рейтинг ' + rating.toFixed(2) + ' — ниже ' + warnAt.toFixed(2) + '. Ещё пара жалоб, и пункт закроют.', 'bad');
+      } else if (rating >= warnAt + 0.15) {
         st.warned = false;
       }
       return false;
@@ -6143,7 +6282,7 @@
       st.finished = true;
       if (st.day === 1 && PVZ.state.data) PVZ.state.data.tutorialSeen = true;
       var missed = st.objectives.filter(function (o) { return !o.done; }).length;
-      if (missed) PVZ.state.addRating(-0.03 * missed);
+      if (missed) PVZ.state.addRating(-0.03 * missed * (PVZ.state.isCalm() ? 0.5 : 1));
       var pen = planPenalty();
       if (pen) PVZ.state.addRating(pen);
       var bonus = 0;
@@ -6159,7 +6298,7 @@
       PVZ.state.data.shift = null;
 
       // смена провалена по рейтингу — пункт закрывают вместо отчёта
-      if (PVZ.state.data.rating <= PVZ.balance.ratingFail) {
+      if (PVZ.state.data.rating <= PVZ.state.ratingFail()) {
         failRun('Рейтинг ПВЗ упал до ' + PVZ.state.data.rating.toFixed(2) + ' из 5,00');
         return;
       }
@@ -6496,7 +6635,7 @@
                 label: 'Предложить кофе и всё показать',
                 hint: '5 мин · 80 ₽ · +репутация',
                 fx: { time: 5, money: 80, rating: 0.06 },
-                cb: function () { msg('Тайный покупатель остался доволен.', 'good'); }
+                cb: function () { msg('Тайная проверка пройдена.', 'good'); }
               }
             ]
           });
@@ -7185,14 +7324,17 @@
         PVZ.state.data.day = st.day;
         PVZ.state.save();
       }
-      startPhase(st.phase === 'day' ? 'day' : st.phase === 'evening' ? 'evening' : 'morning', true);
-      if (st.phase === 'morning') {
-        st.objectives = sys.morningObjectives(supplyFor(st.day));
-        msg('07:45. Подготовьте ПВЗ к открытию: приложения на ноутбуке, свет, терминал, поставка, дверь.', 'info');
-      } else if (st.phase === 'evening') {
-        msg('Смена закрывается: дверь, возвраты, касса.', 'info');
-      } else {
-        msg('Смена идёт. План — ' + st.plan + ' выдач.' + boxNote(), 'info');
+      var quickStarted = quickStartFirstDay();
+      if (!quickStarted) {
+        startPhase(st.phase === 'day' ? 'day' : st.phase === 'evening' ? 'evening' : 'morning', true);
+        if (st.phase === 'morning') {
+          st.objectives = sys.morningObjectives(supplyFor(st.day));
+          msg('07:45. Подготовьте ПВЗ к открытию: приложения на ноутбуке, свет, терминал, поставка, дверь.', 'info');
+        } else if (st.phase === 'evening') {
+          msg('Смена закрывается: дверь, возвраты, касса.', 'info');
+        } else {
+          msg('Смена идёт. План — ' + st.plan + ' выдач.' + boxNote(), 'info');
+        }
       }
       if (PVZ.state.endless() && (PVZ.state.data.totals.days || 0) === 0) {
         msg('Бесконечный режим: мафии нет, смены не кончаются. Вечером придёт арендодатель — ставка плюс доля выручки.', 'info');
@@ -7210,7 +7352,8 @@
       t += Math.min(1, inLine / 5) * 0.34;
       if (st.customer) t += (1 - U.clamp(st.customer.patience, 0, 1)) * 0.3;
       var rating = PVZ.state.data ? PVZ.state.data.rating : 5;
-      if (rating < PVZ.balance.ratingWarn) t += Math.min(0.25, (PVZ.balance.ratingWarn - rating) * 0.15);
+      var warnAt = PVZ.state.ratingWarn();
+      if (rating < warnAt) t += Math.min(0.25, (warnAt - rating) * 0.15);
       if (st.phase === 'evening') t += 0.08;
       if (st.rush && st.rush.on) t += 0.14;
       t += Math.min(0.12, st.combo * 0.008);
@@ -7270,7 +7413,7 @@
         cq.waitT += dt;
         if (!st.dev.patience) {
           if (cq.kind === 'npc') cq.patience = Math.max(0.3, cq.patience - 0.0012 * dt);
-          else cq.patience = Math.max(0.08, cq.patience - 0.0026 * patienceScale(st.day) * dt / sys.mood(cq.mood).patience);
+          else cq.patience = Math.max(0.08, cq.patience - 0.0026 * patienceScale(st.day) * dt / sys.mood(cq.mood).patience * PVZ.state.patienceFactor());
         }
       });
       return left;
@@ -7348,8 +7491,9 @@
       if (st.qte) {
         var q = st.qte;
         q.update(dt);
-        // мини-игра не останавливает терпение покупателей
-        tickPatience(dt);
+        // в обычном режиме мини-игра не останавливает терпение покупателей,
+        // в спокойном — ожидание замирает, чтобы QTE не превращался в наказание
+        if (!PVZ.state.isCalm()) tickPatience(dt);
         if (st.qte === q && q.done) {
           q.closeDelay -= dt;
           if (q.closeDelay <= 0) st.qte = null;
@@ -7367,7 +7511,8 @@
         if (st.laptop.mode === 'memory') st.laptop.memory.update(dt);
         if (st.laptop.mode === 'premium') PVZ.apps.updatePremium(st.laptop.premium, dt);
         // ноутбук не пауза: очередь и клиент у стойки продолжают ждать
-        tickPatience(dt);
+        // (в спокойном режиме ожидание замирает, чтобы работа с приложениями не наказывала)
+        if (!PVZ.state.isCalm()) tickPatience(dt);
         syncAppsObjective();
         return;
       }
@@ -7434,6 +7579,8 @@
         }
         if (!st.customer && st.queue.length && st.nextT <= 0) stepUpCustomer();
         if (st.nextT > 0) st.nextT -= dt;
+        // покупатель, который постоял у стойки, заговаривает первым
+        if (maybeAutoTalk(dt)) return;
 
         // с пятой смены приходит мутный тип с «Banana store» (если ещё не приходил)
         var bn = PVZ.state.banana();
@@ -7559,6 +7706,7 @@
           doorOpen: st.doorOpen,
           bellRinging: st.bellRinging > 0,
           passerby: 1,
+          hideMainBubble: !!(st.threat || (st.special && !st.special.done)),
           laptopApp: laptopApp,
           money: PVZ.state.data.money,
           reviewsFresh: sys.reviewStats().fresh,
@@ -7647,7 +7795,7 @@
         day: st.day,
         winDay: PVZ.state.endless() ? 0 : PVZ.balance.WIN_DAY,
         endless: PVZ.state.endless(),
-        ratingWarn: PVZ.balance.ratingWarn,
+        ratingWarn: PVZ.state.ratingWarn(),
         t: st.t,
         phase: st.phase,
         clock: st.clock,
@@ -7690,16 +7838,23 @@
         var alpha = U.clamp(4.5 - st.msgT, 0, 1) * Math.min(1, st.msgT * 6);
         ctx.save();
         ctx.globalAlpha = alpha;
-        var col = st.msgKind === 'bad' ? 'rgba(120,40,30,0.94)' : st.msgKind === 'good' ? 'rgba(32,90,58,0.94)' : 'rgba(30,22,18,0.9)';
+        var bad = st.msgKind === 'bad', good = st.msgKind === 'good';
+        var border = bad ? 'rgba(184,86,74,0.65)' : good ? 'rgba(79,122,67,0.55)' : 'rgba(120,95,70,0.4)';
+        var pbg = bad ? '#f0dcd3' : good ? '#e6efdd' : '#f7f0dd';
         var w = Math.min(920, art.txtW(ctx, st.msg, 16, 700) + 56);
+        w = Math.ceil(w / 16) * 16;
         var toastY = art.compact ? 516 : 624;
-        art.panel(ctx, 640 - w / 2, toastY, w, 44, { bg: col, r: 22 });
-        art.txt(ctx, st.msg, 640, toastY + 28, art.compact ? 17 : 16, '#fff3e2', 700, 'center');
+        art.paper(ctx, 640 - w / 2, toastY, w, 44, {
+          bg: pbg, r: 20, step: 18, margin: false, torn: false, shadow: 8, seed: 6.2
+        });
+        art.strokeRR(ctx, 640 - w / 2, toastY, w, 44, 20, border, 1.6);
+        art.fillRR(ctx, 640 - w / 2 + 10, toastY + 9, 4, 26, 2, border);
+        art.txt(ctx, st.msg, 640, toastY + 28, art.compact ? 17 : 16, '#2f3a45', 700, 'center');
         ctx.restore();
       }
 
       if (st.threat) drawThreatBanner(ctx);
-      if (st.special && !st.special.done) drawSpecialBanner(ctx);
+      if (st.special && !st.special.done && !st.threat && !st.moment) drawSpecialBanner(ctx);
       if (st.tut && st.tut.on && !MODALS()) drawTutorial(ctx);
 
       if (st.phone) drawPhone(ctx);
@@ -7764,7 +7919,7 @@
           if (st.customer.moving) return 'Покупатель подходит к стойке…';
           if (st.customer.kind === 'shady') return 'Мутный тип в странной одежде явно что-то задумал. Нажмите на него.';
           if (st.customer.castId && PVZ.cast && PVZ.cast.nextBeat(PVZ.cast.byId(st.customer.castId), PVZ.state.data)) {
-            return 'У покупателя есть своя история — нажмите и выберите «Поговорить».';
+            return 'У покупателя есть своя история — постойте пару секунд, ' + (st.customer.female ? 'она сама' : 'он сам') + ' заговорит.';
           }
           if (st.held && isMine(st.customer, orderById(st.held.id))) {
             if (!st.held.onTable) return 'Посылка в руках: нажмите на свободное место слева на столе.';
@@ -7960,7 +8115,7 @@
     }
 
     /* ------- меню разработчика ------- */
-    var DEV_TAB = { x: 1150, y: 668, w: 110, h: 34 };
+    var DEV_TAB = { x: 1128, y: 668, w: 132, h: 34 };
 
     function devActions() {
       return [
@@ -8017,13 +8172,13 @@
     }
 
     function drawDev(ctx) {
-      // в релизной сборке отладки нет вовсе
-      if (window.PVZ_RELEASE) return;
-      // ?clean=1 — кадры для магазина без кнопки DEV
+      // в релизной сборке отладки нет, пока песочница не куплена
+      if (!PVZ.state.devAccess()) return;
+      // ?clean=1 — кадры для магазина без кнопки «Песочница»
       if (location.search.indexOf('clean=1') >= 0) return;
       var tabHover = U.hit(DEV_TAB, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
       art.fillRR(ctx, DEV_TAB.x, DEV_TAB.y, DEV_TAB.w, DEV_TAB.h, 10, tabHover ? 'rgba(242,153,74,0.95)' : 'rgba(28,20,16,0.72)');
-      art.txt(ctx, 'DEV ⚙', DEV_TAB.x + DEV_TAB.w / 2, DEV_TAB.y + 23, 14, tabHover ? '#2a1a10' : '#ffcf9a', 800, 'center');
+      art.txt(ctx, 'Песочница ⚙', DEV_TAB.x + DEV_TAB.w / 2, DEV_TAB.y + 23, 12, tabHover ? '#2a1a10' : '#ffcf9a', 800, 'center');
       if (!st.dev.open) return;
       ctx.save();
       ctx.fillStyle = 'rgba(8,5,4,0.55)';
@@ -8041,7 +8196,7 @@
     }
 
     function handleDevTap(x, y) {
-      if (window.PVZ_RELEASE) return false;
+      if (!PVZ.state.devAccess()) return false;
       if (U.hit(DEV_TAB, x, y)) { st.dev.open = !st.dev.open; PVZ.audio.click(); return true; }
       if (!st.dev.open) return false;
       var items = devRects();
@@ -8097,7 +8252,13 @@
       if (dist < 18) {
         // это был обычный тап, а не перетаскивание
         if (d.mode === 'move' && d.order.state === 'stored') takeFromCell(d.order);
-        else if (d.mode === 'new') msg('Возьмите коробку и перетащите её в свободную ячейку.', 'info');
+        else if (d.mode === 'new') {
+          // тап по коробке в приёмке ставит её на свободную полку:
+          // на телефоне перетаскивание мелкой коробки — лишняя пытка
+          var free = sys.assignCell(st.orders, d.order.size);
+          if (free) dropBox(d.order, free, 'new');
+          else msg('Нет свободных ячеек — сначала выдайте заказы.', 'bad');
+        }
         return;
       }
       var cellId = cellAt(x, y);
@@ -8142,7 +8303,7 @@
       // во время визита полиции игрок не работает — только слушает
       if (st.arrest) return;
 
-      if (!window.PVZ_RELEASE && (st.dev.open || U.hit(DEV_TAB, x, y))) {
+      if (PVZ.state.devAccess() && (st.dev.open || U.hit(DEV_TAB, x, y))) {
         if (handleDevTap(x, y)) return;
       }
 
@@ -8286,7 +8447,7 @@
         return;
       }
       if (st.terminal) { st.terminal.key(k); return; }
-      if (k === '`' || k === 'F2' || k === 'ё' || k === 'Ё') {
+      if ((k === '`' || k === 'F2' || k === 'ё' || k === 'Ё') && PVZ.state.devAccess()) {
         if (!st.qte && !st.dlg) { st.dev.open = !st.dev.open; PVZ.audio.click(); }
         return;
       }
@@ -8415,7 +8576,10 @@
         art.txt(ctx, 'ПОСЛЕДНИЙ ДЕНЬ ЗАБЕГА', 640, 140, 13, '#ffc27a', 800, 'center');
       }
 
-      art.panel(ctx, 210, 156, 860, 420, { bg: 'rgba(38,28,22,0.94)', r: 22, border: 'rgba(255,230,200,0.14)' });
+      art.paper(ctx, 210, 156, 860, 420, {
+        dark: true, r: 20, step: 24, margin: false, torn: false, tape: false,
+        shadow: 20, seed: 5.8, border: 'rgba(255,230,200,0.14)'
+      });
 
       art.txt(ctx, 'ПЛАН ДНЯ', 260, 190, 12, 'rgba(255,236,214,0.5)', 800);
       art.txt(ctx, data.served + ' / ' + data.plan + ' выдач', 260, 224, 26, '#fff3e2', 800);
@@ -8468,8 +8632,8 @@
       if (data.planPenalty) {
         art.txt(ctx, 'Штраф за невыполненный план: ' + data.planPenalty.toFixed(2) + ' к рейтингу', 400, 470, 12, '#ff9d7a', 700);
       }
-      if (data.rating < PVZ.balance.ratingWarn) {
-        art.txt(ctx, 'Рейтинг ниже ' + PVZ.balance.ratingWarn.toFixed(2) + ' — пункт на грани закрытия', 400, 512, 12, '#ffb59d', 700);
+      if (data.rating < PVZ.state.ratingWarn()) {
+        art.txt(ctx, 'Рейтинг ниже ' + PVZ.state.ratingWarn().toFixed(2) + ' — пункт на грани закрытия', 400, 512, 12, '#ffb59d', 700);
       }
 
       var verdict = endlessRun
@@ -8655,12 +8819,18 @@
       ctx.fillStyle = 'rgba(24,8,6,0.78)';
       ctx.fillRect(0, 0, 1280, 720);
 
-      art.panel(ctx, 330, 68, 620, 152, { bg: 'rgba(32,13,11,0.97)', r: 20, border: 'rgba(255,140,110,0.28)' });
+      art.paper(ctx, 330, 68, 620, 152, {
+      dark: true, r: 18, step: 24, margin: false, torn: false, tape: false,
+      shadow: 18, seed: 6.6, border: 'rgba(255,140,110,0.28)'
+    });
       art.txt(ctx, data.kind === 'fire' ? 'ПВЗ СГОРЕЛ' : 'ПУНКТ ЗАКРЫТ', 640, 120, data.kind === 'fire' ? 46 : 50, '#ff8f6b', 900, 'center');
       art.txt(ctx, data.reason || 'Рейтинг ПВЗ упал ниже допустимого', 640, 160, 17, 'rgba(255,214,196,0.85)', 600, 'center');
       art.txt(ctx, 'День ' + (data.day || 1) + ' · ' + PVZ.state.title(), 640, 194, 13, 'rgba(255,190,170,0.55)', 600, 'center');
 
-      art.panel(ctx, 300, 232, 680, 300, { bg: 'rgba(42,20,16,0.94)', r: 22, border: 'rgba(255,140,110,0.32)' });
+      art.paper(ctx, 300, 232, 680, 300, {
+      dark: true, r: 20, step: 24, margin: false, torn: false, tape: false,
+      shadow: 20, seed: 6.9, border: 'rgba(255,140,110,0.32)'
+    });
 
       var rows = [
         ['Смен закрыто', String(data.days || 0)],
@@ -8768,11 +8938,17 @@
         ctx.restore();
       }
 
-      art.panel(ctx, 340, 66, 600, 120, { bg: 'rgba(34,22,14,0.97)', r: 20, border: 'rgba(255,220,180,0.22)' });
+      art.paper(ctx, 340, 66, 600, 120, {
+      dark: true, r: 18, step: 24, margin: false, torn: false, tape: false,
+      shadow: 18, seed: 7.3, border: 'rgba(255,220,180,0.22)'
+    });
       art.txt(ctx, 'ЗАБЕГ ПРОЙДЕН', 640, 120, 44, '#ffd8a8', 900, 'center');
       art.txt(ctx, '10 смен · ' + PVZ.state.title(), 640, 150, 15, 'rgba(255,240,220,0.6)', 600, 'center');
 
-      art.panel(ctx, 300, 196, 680, 356, { bg: 'rgba(40,28,20,0.94)', r: 22, border: 'rgba(255,220,180,0.28)' });
+      art.paper(ctx, 300, 196, 680, 356, {
+      dark: true, r: 20, step: 24, margin: false, torn: false, tape: false,
+      shadow: 22, seed: 7.6, border: 'rgba(255,220,180,0.28)'
+    });
       art.txt(ctx, grade, 640, 234, 28, gradeColor, 900, 'center');
       wrap(ctx, gradeLine, 640, 262, 560, 13.5, 'rgba(255,240,220,0.75)', 600, 18, 'center');
       art.stars(ctx, 578, 306, res.rating, 15);
@@ -8976,7 +9152,10 @@
       ctx.fillStyle = 'rgba(10,7,5,0.38)';
       ctx.fillRect(0, 0, 1280, 720);
       art.vignette(ctx, 0.4);
-      art.panel(ctx, 120, 386, 1040, 310, { bg: 'rgba(22,17,13,0.97)', r: 20, border: 'rgba(255,220,180,0.22)' });
+      art.paper(ctx, 120, 386, 1040, 310, {
+        dark: true, r: 20, step: 24, margin: false, torn: false, tape: false,
+        shadow: 20, seed: 5.1, border: 'rgba(255,220,180,0.22)'
+      });
       art.txt(ctx, 'ОФОРМИТЕ СВОЙ ПВЗ', 150, 424, 22, '#ffd8a8', 800);
       art.txt(ctx, 'Вывеска будет висеть над входной дверью в зале', 150, 446, 12, 'rgba(255,240,220,0.5)', 600);
 
@@ -9242,7 +9421,10 @@
       art.txt(ctx, 'День ' + res.day + ' · ' + PVZ.state.title(), 640, 78, 13, 'rgba(255,220,205,0.6)', 600, 'center');
 
       // сводка требований
-      art.panel(ctx, 946, 108, 306, 210, { bg: 'rgba(32,14,11,0.94)', r: 16, border: 'rgba(255,120,90,0.3)' });
+      art.paper(ctx, 946, 108, 306, 210, {
+      dark: true, r: 14, step: 22, margin: false, torn: false, tape: false,
+      shadow: 16, seed: 8.1, border: 'rgba(255,120,90,0.3)'
+    });
       art.txt(ctx, 'ТРЕБУЮТ', 968, 136, 11, 'rgba(255,190,170,0.7)', 800);
       art.txt(ctx, U.fmtMoney(res.demand), 968, 166, 24, '#ffb59d', 800);
       art.txt(ctx, 'В кошельке: ' + U.fmtMoney(res.moneyBefore), 968, 196, 13, 'rgba(255,235,220,0.75)', 600);
@@ -9260,13 +9442,19 @@
       if (!done()) {
         var l = lines[line];
         var col = l.who === 'boss' ? '#ffd8a8' : l.who === 'goon' ? '#ffb59d' : '#9fd6c6';
-        art.panel(ctx, 120, 470, 1040, 118, { bg: 'rgba(20,10,8,0.94)', r: 18, border: 'rgba(255,150,110,0.22)' });
+        art.paper(ctx, 120, 470, 1040, 118, {
+      dark: true, r: 16, step: 24, margin: false, torn: false, tape: false,
+      shadow: 16, seed: 8.4, border: 'rgba(255,150,110,0.22)'
+    });
         art.txt(ctx, l.name.toUpperCase(), 148, 500, 12, col, 800);
         wrap(ctx, l.text, 148, 530, 980, 18, '#fff3e2', 600, 26);
         art.txt(ctx, 'Тап — дальше', 1132, 574, 11, 'rgba(255,240,220,0.4)', 600, 'right');
       } else {
         // итог визита
-        art.panel(ctx, 120, 452, 1040, 132, { bg: 'rgba(24,12,9,0.96)', r: 18, border: 'rgba(255,150,110,0.28)' });
+        art.paper(ctx, 120, 452, 1040, 132, {
+      dark: true, r: 16, step: 24, margin: false, torn: false, tape: false,
+      shadow: 16, seed: 8.7, border: 'rgba(255,150,110,0.28)'
+    });
         art.txt(ctx, 'ИТОГ ВИЗИТА', 148, 482, 12, 'rgba(255,190,170,0.65)', 800);
         if (res.mode === 'defer') {
           art.txt(ctx, 'Отсрочка: +' + U.fmtMoney(res.interest || 0) + ' процентов', 148, 520, 17, '#ffb59d', 700);
@@ -9312,6 +9500,313 @@
   /* =========================================================
      МЕНЮ
      ========================================================= */
+  /* ---------------- коллекция посетителей ---------------- */
+  /* Лист тетради с портретами: кого уже встретили, сколько историй
+     открыто и кто ещё не заходил в пункт. */
+  scenes.collection = function (opts) {
+    opts = opts || {};
+    var scene = {};
+    scene.isCollection = true;
+    var t = 0;
+    var sel = -1;
+    var cards = [];
+    var pageRect = { x: 60, y: 36, w: 1160, h: 648 };
+    var backRect = { x: 82, y: 52, w: 170, h: 40 };
+    var closeRect = { x: 720, y: 574, w: 200, h: 44 };
+    var lastCompact = null;
+
+    function currentData() { return PVZ.state.data || {}; }
+    function meta() {
+      var st = PVZ.cast ? PVZ.cast.touch(currentData()) : null;
+      return st || { met: {}, beats: {}, rel: {}, nums: [] };
+    }
+    function relLabel(ch) {
+      if (!PVZ.cast) return '';
+      return PVZ.cast.relLabel(PVZ.cast.rel(ch.id, currentData()));
+    }
+    function alignText(ch) {
+      return ch.align === 'bad' ? 'сложный человек' : ch.align === 'good' ? 'хороший знакомый' : 'нейтральный';
+    }
+    function alignColor(ch) {
+      return ch.align === 'bad' ? '#b8564a' : ch.align === 'good' ? '#5a7d4a' : '#5f7f9a';
+    }
+    function detailPage() {
+      return art.compact
+        ? { x: 24, y: 44, w: 1232, h: 632 }
+        : { x: 290, y: 80, w: 700, h: 560 };
+    }
+
+    function refresh() {
+      var st = meta();
+      cards.forEach(function (e) {
+        var ch = e.ch;
+        e.met = !!(st.met && st.met[ch.id] != null);
+        e.metDay = st.met[ch.id] || 0;
+        e.doneIds = PVZ.cast ? PVZ.cast.beatsDone(ch.id, currentData()) : [];
+        e.done = e.doneIds.length;
+        e.hasNext = !!(PVZ.cast && PVZ.cast.nextBeat(ch, currentData()));
+        e.rel = PVZ.cast ? PVZ.cast.rel(ch.id, currentData()) : 0;
+        e.relText = relLabel(ch);
+        e.hasNum = !!(PVZ.cast && PVZ.cast.hasNumber(ch.id, currentData()));
+      });
+    }
+
+    function layout() {
+      var compact = !!art.compact;
+      lastCompact = compact;
+      pageRect = compact
+        ? { x: 24, y: 44, w: 1232, h: 632 }
+        : { x: 60, y: 36, w: 1160, h: 648 };
+      var cols = compact ? 3 : 5;
+      var gapX = compact ? 14 : 16;
+      var gapY = compact ? 8 : 14;
+      var cardW = Math.floor((pageRect.w - 56 - (cols - 1) * gapX) / cols);
+      var cardH = compact ? 94 : 148;
+      var startX = pageRect.x + 28;
+      var startY = pageRect.y + (compact ? 106 : 122);
+      cards = [];
+      var chars = PVZ.cast ? PVZ.cast.CHARS.slice() : [];
+      chars.sort(function (a, b) {
+        return (a.fromDay || 1) - (b.fromDay || 1);
+      });
+      for (var i = 0; i < chars.length; i++) {
+        var col = i % cols, row = Math.floor(i / cols);
+        cards.push({
+          ch: chars[i],
+          rect: {
+            x: startX + col * (cardW + gapX),
+            y: startY + row * (cardH + gapY),
+            w: cardW, h: cardH
+          }
+        });
+      }
+      backRect = { x: pageRect.x + 22, y: pageRect.y + 16, w: compact ? 180 : 160, h: 40 };
+      closeRect = compact
+        ? { x: 968, y: 596, w: 240, h: 46 }
+        : { x: 720, y: 574, w: 200, h: 44 };
+      refresh();
+    }
+
+    function drawPortrait(ctx, ch, cx, cy, r, locked) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fffaf0';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(120,95,70,0.3)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = locked ? 'rgba(80,90,100,0.10)' : 'rgba(242,153,74,0.10)';
+      ctx.fill();
+      ctx.clip();
+      var ph = r * 3.5;
+      var pm = art.personMetrics(ch.look, ph);
+      ctx.translate(cx, cy + 6 + pm.headCY);
+      if (locked) {
+        art.drawPerson(ctx, ch.look, 0, 0, ph, {
+          noShadow: true, noBag: true, silhouette: 'rgba(74,84,92,0.20)'
+        });
+      } else {
+        art.drawPerson(ctx, ch.look, 0, 0, ph, {
+          noShadow: true, noBag: true, sway: t * 0.9 + cx * 0.01
+        });
+      }
+      ctx.restore();
+    }
+
+    function drawCard(ctx, e, index) {
+      var ch = e.ch, r = e.rect;
+      var compact = !!art.compact;
+      var hover = U.hit(r, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
+      art.paper(ctx, r.x, r.y, r.w, r.h, {
+        bg: hover ? '#fff9e9' : (e.met ? '#f7f0dd' : '#eee8d9'),
+        r: 7, step: compact ? 18 : 20, margin: false, torn: false, tape: false,
+        shadow: hover ? 12 : 6, seed: index * 1.7
+      });
+      art.strokeRR(ctx, r.x, r.y, r.w, r.h, 7,
+        hover ? '#d97b2f' : 'rgba(120,95,70,0.3)', hover ? 2 : 1.1);
+      art.fillRR(ctx, r.x + 8, r.y + 8, 4, r.h - 16, 2, alignColor(ch));
+
+      if (compact) {
+        drawPortrait(ctx, ch, r.x + 52, r.y + 48, 30, !e.met);
+        art.txt(ctx, e.met ? ch.name : '???', r.x + 94, r.y + 40, 19,
+          e.met ? '#2f3a45' : 'rgba(70,82,92,0.55)', 800);
+        art.txt(ctx, e.met ? ch.role : 'не встречались', r.x + 94, r.y + 62, 13,
+          'rgba(70,82,92,0.7)', 600);
+        if (e.met) {
+          var total = ch.beats.length;
+          for (var i = 0; i < total; i++) {
+            art.fillRR(ctx, r.x + 94 + i * 18, r.y + 73, 12, 12, 3,
+              i < e.done ? '#5a7d4a' : 'rgba(70,82,92,0.16)');
+          }
+          if (e.hasNext) art.txt(ctx, '!', r.x + r.w - 22, r.y + 28, 24, '#b8564a', 900, 'center');
+        }
+      } else {
+        drawPortrait(ctx, ch, r.x + r.w / 2, r.y + 52, 34, !e.met);
+        art.txt(ctx, e.met ? ch.name : '???', r.x + r.w / 2, r.y + 106, 16,
+          e.met ? '#2f3a45' : 'rgba(70,82,92,0.55)', 800, 'center');
+        art.txt(ctx, e.met ? ch.role : 'не встречались', r.x + r.w / 2, r.y + 125, 11,
+          'rgba(70,82,92,0.7)', 600, 'center');
+        if (e.met) {
+          var tot = ch.beats.length;
+          for (var j = 0; j < tot; j++) {
+            art.fillRR(ctx, r.x + r.w / 2 - tot * 9 + j * 18, r.y + r.h - 18, 12, 12, 3,
+              j < e.done ? '#5a7d4a' : 'rgba(70,82,92,0.16)');
+          }
+          if (e.hasNext) art.txt(ctx, '!', r.x + r.w - 22, r.y + 26, 24, '#b8564a', 900, 'center');
+        }
+      }
+    }
+
+    function drawDetails(ctx) {
+      var e = cards[sel];
+      if (!e) return;
+      var ch = e.ch;
+      var compact = !!art.compact;
+      var dp = detailPage();
+      ctx.fillStyle = 'rgba(8,5,4,0.58)';
+      ctx.fillRect(0, 0, 1280, 720);
+      art.paper(ctx, dp.x, dp.y, dp.w, dp.h, {
+        r: 8, step: compact ? 26 : 24,
+        marginX: compact ? 40 : 20,
+        tape: true, torn: true, seed: 7.2
+      });
+
+      var quote = e.met ? (ch.idle && ch.idle[0] ? ch.idle[0] : (ch.greet && ch.greet[0] ? ch.greet[0] : '')) : '';
+      var yBase;
+
+      if (compact) {
+        drawPortrait(ctx, ch, 150, 176, 70, !e.met);
+        art.txt(ctx, e.met ? ch.name + ' ' + (ch.last || '') : '???', 260, 132, 30,
+          e.met ? '#7a3b2e' : 'rgba(70,82,92,0.55)', 800);
+        art.txt(ctx, e.met ? ch.role : 'вы ещё не встречались', 260, 164, 17,
+          'rgba(70,82,92,0.72)', 600);
+        if (e.met) art.txt(ctx, alignText(ch), 260, 190, 15, alignColor(ch), 700);
+        if (e.met) {
+          var qLines = U.wrapLines(ctx, '«' + quote + '»', 900, 18, 600).slice(0, 2);
+          qLines.forEach(function (ln, i) {
+            art.txt(ctx, ln, 260, 226 + i * 24, 18, '#33404b', 600);
+          });
+        } else {
+          art.txt(ctx, 'Покупатель появится на одной из смен — и сам заговорит у стойки.', 260, 232, 17, 'rgba(70,82,92,0.7)', 600);
+        }
+        yBase = 322;
+      } else {
+        drawPortrait(ctx, ch, 400, 220, 84, !e.met);
+        art.txt(ctx, e.met ? ch.name + ' ' + (ch.last || '') : '???', 520, 154, 28,
+          e.met ? '#7a3b2e' : 'rgba(70,82,92,0.55)', 800);
+        art.txt(ctx, e.met ? ch.role : 'вы ещё не встречались', 520, 184, 16,
+          'rgba(70,82,92,0.72)', 600);
+        if (e.met) art.txt(ctx, alignText(ch), 520, 210, 14, alignColor(ch), 700);
+        if (e.met) {
+          var q2 = U.wrapLines(ctx, '«' + quote + '»', 420, 16, 600).slice(0, 2);
+          q2.forEach(function (ln, i) {
+            art.txt(ctx, ln, 520, 246 + i * 22, 16, '#33404b', 600);
+          });
+        } else {
+          art.txt(ctx, 'Покупатель появится на одной из смен — и сам заговорит у стойки.', 520, 250, 15, 'rgba(70,82,92,0.7)', 600);
+        }
+        yBase = 352;
+      }
+
+      if (e.met) {
+        art.txt(ctx, 'Знакомы с дня ' + (e.metDay || 1) + ' · ' + e.relText +
+          (e.hasNum ? ' · контакт в мессенджере' : ''), compact ? 80 : 340, yBase - 18,
+          compact ? 16 : 13, 'rgba(70,82,92,0.68)', 600);
+        ch.beats.forEach(function (b, i) {
+          var yy = yBase + i * (compact ? 46 : 42);
+          var done = e.doneIds.indexOf(b.id) >= 0;
+          var available = !done && (b.minDay || 1) <= (currentData().day || 1);
+          var mark = done ? '✓' : available ? '•' : '–';
+          var markCol = done ? '#5a7d4a' : available ? '#d97b2f' : 'rgba(70,82,92,0.35)';
+          art.txt(ctx, mark, compact ? 80 : 340, yy, compact ? 24 : 20, markCol, 900);
+          art.txt(ctx, b.title || 'История', compact ? 110 : 366, yy, compact ? 19 : 16,
+            done ? '#2f3a45' : available ? '#2f3a45' : 'rgba(70,82,92,0.45)', 700);
+          art.txt(ctx, done ? 'пройдено' : available ? 'доступно' : 'позже', compact ? 850 : 820, yy,
+            compact ? 15 : 12, done ? '#5a7d4a' : available ? '#d97b2f' : 'rgba(70,82,92,0.35)', 600, 'right');
+        });
+      } else {
+        art.txt(ctx, 'Открыть карточку можно, когда покупатель впервые зайдёт в пункт.', compact ? 80 : 340, yBase,
+          compact ? 18 : 15, 'rgba(70,82,92,0.62)', 600);
+      }
+
+      var hoverClose = U.hit(closeRect, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
+      art.button(ctx, closeRect, 'Закрыть', { hover: hoverClose, paper: true, size: compact ? 20 : 17 });
+    }
+
+    scene.enter = function () {
+      layout();
+      PVZ.audio.resume();
+    };
+    scene.update = function (dt) { t += dt; };
+    scene.draw = function (ctx) {
+      if ((!!art.compact) !== lastCompact) layout();
+      var data = currentData();
+      art.drawCounterScene(ctx, {
+        t: t, clock: 7 * 60 + 40, crowd: [], night: false, doorOpen: false, passerby: 2,
+        laptopApp: 'home', money: data.money || 0
+      });
+      ctx.fillStyle = 'rgba(14,10,8,0.66)';
+      ctx.fillRect(0, 0, 1280, 720);
+      art.paper(ctx, pageRect.x, pageRect.y, pageRect.w, pageRect.h, {
+        r: 8, step: art.compact ? 26 : 24,
+        margin: false,
+        tape: true, torn: true, seed: 4.6
+      });
+
+      var compact = !!art.compact;
+      art.txt(ctx, 'КОЛЛЕКЦИЯ ПОСЕТИТЕЛЕЙ', 640, pageRect.y + (compact ? 66 : 62),
+        compact ? 30 : 26, '#7a3b2e', 900, 'center');
+      var metCount = 0, doneStories = 0, totalStories = 0;
+      cards.forEach(function (e) {
+        if (e.met) metCount++;
+        doneStories += e.done;
+        totalStories += e.ch.beats.length;
+      });
+      art.txt(ctx, 'Открыто ' + metCount + ' из ' + cards.length + ' · историй ' + doneStories + ' из ' + totalStories,
+        640, pageRect.y + (compact ? 90 : 86), compact ? 17 : 14, 'rgba(70,82,92,0.66)', 600, 'center');
+
+      var backHover = U.hit(backRect, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
+      art.button(ctx, backRect, '← В меню', { hover: backHover, paper: true, size: compact ? 19 : 15 });
+      cards.forEach(function (e, i) {
+        if (sel === i) return;
+        drawCard(ctx, e, i);
+      });
+      if (sel >= 0) drawDetails(ctx);
+    };
+    scene.onTap = function (x, y) {
+      if (sel >= 0) {
+        if (U.hit(closeRect, x, y)) { sel = -1; PVZ.audio.ui(); return; }
+        var dp = detailPage();
+        if (!U.hit(dp, x, y)) { sel = -1; PVZ.audio.ui(); }
+        return;
+      }
+      if (U.hit(backRect, x, y)) {
+        PVZ.audio.click();
+        PVZ.game.goto(PVZ.scenes.menu());
+        return;
+      }
+      for (var i = 0; i < cards.length; i++) {
+        if (U.hit(cards[i].rect, x, y)) {
+          sel = i;
+          PVZ.audio.ui();
+          return;
+        }
+      }
+    };
+    scene.onKey = function (k) {
+      if (k === 'Escape') {
+        if (sel >= 0) { sel = -1; PVZ.audio.ui(); }
+        else { PVZ.audio.click(); PVZ.game.goto(PVZ.scenes.menu()); }
+      }
+    };
+    scene.musicTension = function () { return 0.12; };
+    scene.musicPhase = function () { return 'menu'; };
+    return scene;
+  };
+
   scenes.menu = function () {
     var scene = {};
     scene.isMenu = true;
@@ -9327,7 +9822,7 @@
           'Коробки из поставки перетаскивайте мышью или пальцем: возьмите из лотка «ПРИЁМКА» и отпустите над свободной ячейкой. Крупный товар — только на нижнюю полку.',
           'Днём покупатели подходят к стойке. У каждого свой характер, телефон и привычка платить.',
           'Вечер: закройте дверь, уберите мусор, сдайте возвраты, сверьте кассу и закройте смену в терминале.',
-          'Цель — продержаться 10 смен. Если рейтинг упадёт до 3,00, пункт закроют. Следите за звёздочками слева сверху.',
+          'Цель — продержаться 10 смен. Если рейтинг упадёт до 3,00 (в спокойном режиме — до 2,50), пункт закроют. Следите за звёздочками слева сверху.',
           'Рейтинг — средняя оценка последних клиентов: довольный тянет его вверх, жалоба роняет сразу и заметно. Рядом со звёздами видны оценки последних пяти визитов и стрелка тренда.',
           'Бесконечный режим: мафии нет, смены не кончаются, но каждый вечер приходит арендодатель — фиксированная ставка плюс доля выручки. Три неоплаты подряд — выселение.'
         ]
@@ -9351,7 +9846,19 @@
           'Телефон: 101/102/103. Бандит — полиция, человеку плохо — скорая, пожар — пожарные. Промедление стоит пункта.',
           'Каждый вечер мафия требует долю. Не хватит денег — заберут предмет. Долг можно закрыть полностью: тогда вы свободны.',
           'В игре спрятаны пасхалки: редкие гости, предметы на столе, кот и даже клавиатура. Найденные собираются в приложении «Секреты».',
-          'Первую смену ведёт обучение — его можно пропустить в любой момент.'
+          'Первый день начинается с быстрого старта: зал уже готов, обучение учит только выдаче. Прогресс сохраняется автоматически, смену можно закрыть в любой момент.',
+          'Спокойный режим (по умолчанию) — терпение покупателей падает медленнее, пункт закрывают при 2,50, а мини-игры не отнимают терпение у очереди. Обычный режим — прежний баланс. Переключить можно в паузе (Esc) или кнопкой «Режим» в меню.'
+        ]
+      },
+      {
+        title: 'ПОКУПКИ, РЕКЛАМА И ВОЗРАСТ',
+        lines: [
+          'Игра бесплатная: реклама и покупки только помогают, пройти смены можно и без них. Реклама — добровольный ролик за монеты, баннеров и обязательных вставок нет.',
+          'Монеты за рекламу: кнопка «Смотреть рекламу» в Premium store. Ролик можно закрыть — награда тогда не начисляется.',
+          'Покупки за рубли проводит RuStore, деньги списывает магазин. Товары необязательные и не дают преимущества, без которого игра непроходима. Возврат — через поддержку RuStore.',
+          'Персонализированную рекламу можно выключить: пауза (Esc) → «Реклама: …». По умолчанию она выключена.',
+          'Возрастной рейтинг — 16+: в игре есть мафия, долги, угрозы, чёрный рынок, полиция и оружие. Это художественный сюжет, а не инструкция.',
+          'Контакты, политика конфиденциальности и состав покупок — в описании игры в RuStore.'
         ]
       }
     ];
@@ -9374,11 +9881,20 @@
         y += 50;
       }
       if (data && (data.totals.days > 0 || (data.owned && data.owned.length))) {
-        btns.push({ id: 'shop', rect: { x: 440, y: y, w: 400, h: 42 }, label: 'Магазин и декор' });
+        btns.push({ id: 'shop', rect: { x: 440, y: y, w: 196, h: 42 }, label: 'Магазин' });
+        btns.push({ id: 'collection', rect: { x: 644, y: y, w: 196, h: 42 }, label: 'Коллекция' });
+        y += 50;
+      } else {
+        btns.push({ id: 'collection', rect: { x: 440, y: y, w: 400, h: 42 }, label: 'Коллекция посетителей' });
         y += 50;
       }
       btns.push({ id: 'help', rect: { x: 440, y: y, w: 196, h: 42 }, label: 'Как играть' });
       btns.push({ id: 'sound', rect: { x: 644, y: y, w: 196, h: 42 }, label: (data && data.settings.sound ? 'Звук: вкл' : 'Звук: выкл') });
+      // режим всегда под рукой: спокойный выбран по умолчанию для новых игроков
+      btns.push({
+        id: 'diff', rect: { x: 16, y: 16, w: 252, h: 40 },
+        label: 'Режим: ' + (PVZ.state.isCalm() ? 'спокойный' : 'обычный')
+      });
     }
 
     scene.enter = function () {
@@ -9391,8 +9907,21 @@
         t: t, clock: 7 * 60 + 40, crowd: [], night: false, doorOpen: false, passerby: 2,
         laptopApp: 'home', money: PVZ.state.data ? PVZ.state.data.money : 0
       });
-      ctx.fillStyle = 'rgba(16,11,8,0.74)';
+      // затемнение мягкое, по краям сильнее: центр первого экрана остаётся тёплым
+      var menuDark = ctx.createRadialGradient(640, 340, 120, 640, 340, 780);
+      menuDark.addColorStop(0, 'rgba(16,11,8,0.56)');
+      menuDark.addColorStop(0.62, 'rgba(16,11,8,0.72)');
+      menuDark.addColorStop(1, 'rgba(10,7,5,0.86)');
+      ctx.fillStyle = menuDark;
       ctx.fillRect(0, 0, 1280, 720);
+
+      // тёплое свечение вокруг вывески — глубина вместо плоской плашки
+      var halo = ctx.createRadialGradient(640, 150, 30, 640, 150, 380);
+      halo.addColorStop(0, 'rgba(255,186,100,0.30)');
+      halo.addColorStop(0.45, 'rgba(255,186,100,0.10)');
+      halo.addColorStop(1, 'rgba(255,186,100,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(250, 0, 780, 440);
 
       ctx.save();
       ctx.shadowColor = 'rgba(242,153,74,0.55)';
@@ -9400,9 +9929,26 @@
       art.fillRR(ctx, 452, 82, 376, 120, 24, '#f2994a');
       ctx.restore();
       art.fillRR(ctx, 470, 98, 340, 88, 18, '#fff6e6');
+      // медленный блик по вывеске: первый экран выглядит живым
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(470, 98, 340, 88);
+      ctx.clip();
+      var sweepX = 470 + ((t * 42) % 430) - 105;
+      var sweep = ctx.createLinearGradient(sweepX, 98, sweepX + 105, 98 + 88);
+      sweep.addColorStop(0, 'rgba(255,255,255,0)');
+      sweep.addColorStop(0.5, 'rgba(255,255,255,0.24)');
+      sweep.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sweep;
+      ctx.fillRect(sweepX, 98, 105, 88);
+      ctx.restore();
       art.txt(ctx, 'ПВЗ', 640, 166, 62, '#3a2a21', 900, 'center');
       art.txt(ctx, 'Смена', 640, 236, 38, '#ffd8a8', 800, 'center');
       art.txt(ctx, 'симулятор пункта выдачи заказов', 640, 270, art.compact ? 22 : 17, 'rgba(255,240,220,0.72)', 600, 'center');
+
+      // Маркировка возраста и внутриигровых покупок: RuStore требует её для игр
+      art.fillRR(ctx, 1120, 20, 140, 26, 8, 'rgba(0,0,0,0.45)');
+      art.txt(ctx, '16+ · покупки в игре', 1190, 38, 11, 'rgba(255,240,220,0.88)', 700, 'center');
 
       var data = PVZ.state.data;
       var endlessMenu = !!(data && data.mode === 'endless');
@@ -9418,7 +9964,7 @@
         if (data.over) {
           art.txt(ctx, (data.finale && data.finale.kind === 'fire')
             ? 'ПВЗ сгорел: вы не успели вызвать пожарных. Начните новый забег.'
-            : 'Пункт закрыт: рейтинг упал ниже ' + PVZ.balance.ratingFail.toFixed(1) + '. Начните новый забег.', 640, 330, art.compact ? 18 : 14, '#ffb59d', 700, 'center');
+            : 'Пункт закрыт: рейтинг упал ниже ' + PVZ.state.ratingFail().toFixed(1) + '. Начните новый забег.', 640, 330, art.compact ? 18 : 14, '#ffb59d', 700, 'center');
         } else if (data.won) {
           art.txt(ctx, 'Забег пройден: ' + PVZ.balance.WIN_DAY + ' смен позади. Рейтинг ' + data.rating.toFixed(2) + ' · долг ' + U.fmtMoney(data.debt || 0) + '.', 640, 330, art.compact ? 18 : 14, '#8fe0a8', 700, 'center');
         } else {
@@ -9430,24 +9976,23 @@
         btns.forEach(function (b) {
           var hov = U.hit(b.rect, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
           art.button(ctx, b.rect, b.label, {
-            hover: hov,
-            size: b.primary ? (art.compact ? 26 : 22) : (art.compact ? 21 : 17),
-            bg: b.primary ? 'rgba(242,153,74,0.95)' : 'rgba(52,38,30,0.92)',
-            fg: b.primary ? '#2a1a10' : '#f7ead8',
-            hoverBg: b.primary ? '#ffb768' : '#6a4e3c',
-            hoverFg: b.primary ? '#2a1a10' : '#fff'
+            hover: hov, paper: true,
+            paperBg: b.primary ? '#ffe6b0' : b.id === 'shop' ? '#e9f2dd' : b.id === 'collection' ? '#e6eef7' : undefined,
+            size: b.primary ? (art.compact ? 26 : 23) : (art.compact ? 21 : 18)
           });
         });
-        if (!art.compact) art.txt(ctx, 'Мышь / тап · ◀ ▶ — склад и зал · L — ноутбук · T — терминал · Esc — пауза', 640, 700, 12, 'rgba(255,240,220,0.45)', 600, 'center');
       } else {
         // справка разбита на страницы: на телефоне длинная простыня была нечитаема
         var hp2 = art.compact ? { x: 16, y: 56, w: 1248, h: 644 } : { x: 140, y: 236, w: 1000, h: 448 };
-        art.panel(ctx, hp2.x, hp2.y, hp2.w, hp2.h, { bg: 'rgba(34,24,19,0.98)', r: 20, border: 'rgba(255,220,180,0.18)' });
-        art.txt(ctx, HELP_PAGES[helpPage].title, 640, hp2.y + 40, art.compact ? 24 : 19, '#ffc27a', 800, 'center');
-        art.txt(ctx, (helpPage + 1) + ' / ' + HELP_PAGES.length, hp2.x + hp2.w - 40, hp2.y + 40, art.compact ? 17 : 13, 'rgba(255,240,220,0.6)', 700, 'right');
+        art.paper(ctx, hp2.x, hp2.y, hp2.w, hp2.h, {
+          r: 8, step: art.compact ? 26 : 24, marginX: art.compact ? 70 : 70,
+          tape: true, torn: true, seed: 5.4
+        });
+        art.txt(ctx, HELP_PAGES[helpPage].title, 640, hp2.y + 40, art.compact ? 24 : 20, '#7a3b2e', 800, 'center');
+        art.txt(ctx, (helpPage + 1) + ' / ' + HELP_PAGES.length, hp2.x + hp2.w - 40, hp2.y + 40, art.compact ? 17 : 13, 'rgba(70,82,92,0.65)', 700, 'right');
         var y = hp2.y + 76;
         HELP_PAGES[helpPage].lines.forEach(function (h) {
-          var lines = wrap(ctx, '• ' + h, hp2.x + 40, y, hp2.w - 80, art.compact ? 19 : 14, 'rgba(255,240,220,0.92)', 600, art.compact ? 26 : 19);
+          var lines = wrap(ctx, '• ' + h, hp2.x + 40, y, hp2.w - 80, art.compact ? 19 : 14, '#33404b', 600, art.compact ? 26 : 19);
           y += lines * (art.compact ? 26 : 19) + (art.compact ? 10 : 8);
         });
         var navY = art.compact ? 652 : 640;
@@ -9455,27 +10000,27 @@
         var nextB = { x: 930, y: navY, w: 170, h: 40 };
         if (helpPage > 0) {
           art.button(ctx, prevB, '◀ Назад', {
-            hover: U.hit(prevB, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch, size: art.compact ? 19 : 14
+            hover: U.hit(prevB, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch,
+            paper: true, size: art.compact ? 19 : 15
           });
         }
         if (helpPage < HELP_PAGES.length - 1) {
           art.button(ctx, nextB, 'Далее ▶', {
-            hover: U.hit(nextB, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch, size: art.compact ? 19 : 14,
-            bg: 'rgba(242,153,74,0.92)', fg: '#2a1a10'
+            hover: U.hit(nextB, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch,
+            paper: true, paperBg: '#ffe6b0', size: art.compact ? 19 : 15
           });
         } else {
           art.button(ctx, nextB, 'Понятно', {
-            hover: U.hit(nextB, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch, size: art.compact ? 19 : 14,
-            bg: 'rgba(90,168,119,0.9)', fg: '#12321f'
+            hover: U.hit(nextB, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch,
+            paper: true, paperBg: '#dcefd8', size: art.compact ? 19 : 15
           });
         }
         for (var hp = 0; hp < HELP_PAGES.length; hp++) {
           ctx.beginPath();
           ctx.arc(640 - (HELP_PAGES.length - 1) * 11 + hp * 22, art.compact ? 700 : 660, hp === helpPage ? 5 : 3.5, 0, Math.PI * 2);
-          ctx.fillStyle = hp === helpPage ? '#f2994a' : 'rgba(255,240,220,0.25)';
+          ctx.fillStyle = hp === helpPage ? '#d97b2f' : 'rgba(70,82,92,0.25)';
           ctx.fill();
         }
-        if (!art.compact) art.txt(ctx, 'Мышь / тап · ◀ ▶ — склад и зал · L — ноутбук · T — терминал · Esc — пауза', 640, 704, 12, 'rgba(255,240,220,0.35)', 600, 'center');
       }
     };
     scene.onTap = function (x, y) {
@@ -9506,6 +10051,8 @@
             PVZ.game.goto(PVZ.scenes.shift({ resume: true }));
           } else if (id === 'shop') {
             PVZ.game.goto(PVZ.scenes.shop({ from: 'menu' }));
+          } else if (id === 'collection') {
+            PVZ.game.goto(PVZ.scenes.collection({ from: 'menu' }));
           } else if (id === 'results') {
             if (PVZ.state.data.over) PVZ.game.goto(PVZ.scenes.gameover(PVZ.state.data.finale));
             else PVZ.game.goto(PVZ.scenes.finale());
@@ -9515,6 +10062,11 @@
           } else if (id === 'sound') {
             PVZ.state.data.settings.sound = !PVZ.state.data.settings.sound;
             PVZ.audio.muted = !PVZ.state.data.settings.sound;
+            PVZ.state.save();
+            layout();
+          } else if (id === 'diff') {
+            var toNormal = PVZ.state.isCalm();
+            PVZ.state.data.settings.difficulty = toNormal ? 'normal' : 'calm';
             PVZ.state.save();
             layout();
           }
