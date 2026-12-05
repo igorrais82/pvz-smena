@@ -6312,7 +6312,7 @@
     var lowRating = o.rating < (o.ratingWarn || 3.5);
     var hudName = (PVZ.state && PVZ.state.title) ? PVZ.state.title() : 'ПВЗ №14';
     var ink = '#2f3a45';
-    var sub = 'rgba(47,58,69,0.62)';
+    var sub = 'rgba(47,58,69,0.74)';
     var money = '#9a6a1f';
     var good = '#4f7a43';
     var warn = '#b5652a';
@@ -6358,18 +6358,18 @@
     // не висит над дверью склада
     if (o.customer && !o.dialog) {
       var cc = o.customer;
-      txt(ctx, 'У СТОЙКИ', 828, 36, 13, sub, 800);
-      var nm = fitTxt(ctx, cc.name || 'Покупатель', 168, 19, 700, 14);
-      txt(ctx, nm.text, 828, 66, nm.size, ink, 700);
+      txt(ctx, 'У СТОЙКИ', 828, 35, 14, sub, 800);
+      var nm = fitTxt(ctx, cc.name || 'Покупатель', 164, 21, 700, 15);
+      txt(ctx, nm.text, 828, 67, nm.size, ink, 700);
       var kindName = { return: 'возврат', question: 'вопрос', resolve: 'претензия', 'fitting-back': 'из примерочной', late: 'опоздавший', courier: 'курьер', guest: 'гость', shady: 'странный тип' }[cc.kind] || '';
       var info = cc.code ? (cc.masked ? 'код ••••' : 'код ' + cc.code) : (kindName || '');
       if (info) {
-        var inf = fitTxt(ctx, info, 118, 17, 800, 12);
-        txt(ctx, inf.text, 1112, 66, inf.size, cc.code ? money : sub, 800, 'right');
+        var inf = fitTxt(ctx, info, 118, 18, 800, 13);
+        txt(ctx, inf.text, 1112, 67, inf.size, cc.code ? money : sub, 800, 'right');
       }
       var pc = cc.patience > 0.6 ? good : cc.patience > 0.3 ? '#b58a2a' : bad;
       bar(ctx, 828, 80, 284, 8, cc.patience, pc, barBg);
-      txt(ctx, 'ТЕРПЕНИЕ', 828, 96, 10, sub, 800);
+      txt(ctx, 'ТЕРПЕНИЕ', 828, 97, 10.5, sub, 800);
     } else if (o.rush) {
       txt(ctx, 'ЧАС ПИК · ' + Math.ceil(Math.max(0, o.rush.left)) + ' с', 828, 48, 19, warn, 900);
       bar(ctx, 828, 62, 280, 12, Math.max(0, o.rush.left / Math.max(1, o.rush.total)), '#c07832', barBg);
@@ -6431,10 +6431,17 @@
 
     // подсказка
     if (o.hint && !o.dialog) {
-      var hw = Math.min(1180, txtW(ctx, o.hint, 20, 600) + 64);
-      hw = Math.ceil(hw / 16) * 16;
-      hudNote(ctx, (W - hw) / 2, 662, hw, 46, { r: 20, shadow: 6 });
-      txt(ctx, o.hint, W / 2, 690, 20, ink, 600, 'center');
+      var hx = 40, hw = 1200;
+      hudNote(ctx, hx, 652, hw, 54, { r: 18, shadow: 6 });
+      ctx.beginPath();
+      ctx.arc(hx + 22, 673, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#c9a227';
+      ctx.fill();
+      txt(ctx, 'СЕЙЧАС', hx + 34, 677, 11, '#9a6a1f', 800);
+      var hlines = U.wrapLines ? U.wrapLines(ctx, o.hint, hw - 150, 17, 600) : [o.hint];
+      hlines.slice(0, 2).forEach(function (line, i) {
+        txt(ctx, line, hx + 112, 677 + i * 19, 17, ink, 600);
+      });
     }
   }
 
@@ -6581,10 +6588,17 @@
 
     // подсказка
     if (o.hint && !o.dialog) {
-      var hw = Math.min(860, txtW(ctx, o.hint, 14, 600) + 48);
-      hw = Math.ceil(hw / 16) * 16;
-      hudNote(ctx, (W - hw) / 2, 676, hw, 36, { r: 17, shadow: 6 });
-      txt(ctx, o.hint, W / 2, 699, 14, ink, 600, 'center');
+      var hx = 190, hw = 900;
+      hudNote(ctx, hx, 672, hw, 42, { r: 17, shadow: 6 });
+      ctx.beginPath();
+      ctx.arc(hx + 20, 690, 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#c9a227';
+      ctx.fill();
+      txt(ctx, 'СЕЙЧАС', hx + 30, 694, 10, '#9a6a1f', 800);
+      var hlines = U.wrapLines ? U.wrapLines(ctx, o.hint, hw - 190, 14, 600) : [o.hint];
+      hlines.slice(0, 2).forEach(function (line, i) {
+        txt(ctx, line, hx + 104, 691 + i * 15, 14, ink, 600);
+      });
     }
   };
 

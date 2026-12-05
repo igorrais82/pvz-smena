@@ -75,7 +75,7 @@ global.addEventListener = noop;
 global.removeEventListener = noop;
 global.URLSearchParams = URLSearchParams;
 
-const files = ['core.js', 'music.js', 'pay.js', 'ads.js', 'art.js', 'systems.js', 'talks.js', 'cast.js', 'serve.js', 'boxes.js', 'apps.js', 'scenes.js', 'main.js'];
+const files = ['core.js', 'music.js', 'pay.js', 'ads.js', 'art.js', 'systems.js', 'talks.js', 'cast.js', 'serve.js', 'boxes.js', 'apps.js', 'scenes.js', 'meta.js', 'main.js'];
 for (const f of files) {
   const code = fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
   try {
@@ -1632,10 +1632,88 @@ PVZ.input.down = false;
   PVZ.art.setCompact(prevCompact);
 }
 
+// --- мета-прогресс: вход, задачи, достижения, рекорды и сохранение
+{
+  PVZ.state.newGame();
+  PVZ.state.data.meta = PVZ.state.fresh().meta;
+  const c0 = PVZ.state.premium().coins;
+  const d1 = PVZ.meta.claimDaily();
+  const c1 = PVZ.state.premium().coins;
+  const d2 = PVZ.meta.claimDaily();
+  check('ежедневный вход выдаётся один раз в сутки',
+    d1.ok && c1 > c0 && !d2.ok && PVZ.state.premium().coins === c1,
+    JSON.stringify({ d1, d2, c0, c1 }));
+
+  PVZ.state.data.meta.login = {
+    last: PVZ.meta.dateKey(new Date(Date.now() - 3 * 86400000)), streak: 5, grace: ''
+  };
+  const reset = PVZ.meta.loginInfo();
+  check('пропуск сбрасывает серию входов', reset.streak === 1 && reset.day === 1, JSON.stringify(reset));
+
+  PVZ.state.data.meta.login = {
+    last: PVZ.meta.dateKey(new Date(Date.now() - 2 * 86400000)), streak: 5, grace: ''
+  };
+  const grace = PVZ.meta.loginInfo();
+  check('один пропуск прощается как second chance', grace.streak === 6 && grace.grace === true, JSON.stringify(grace));
+
+  PVZ.state.newGame();
+  PVZ.state.data.meta = PVZ.state.fresh().meta;
+  const tasks = PVZ.meta.ensureTasks();
+  const tk = tasks.list[0];
+  const tc0 = PVZ.state.premium().coins;
+  PVZ.state.data.totals[tk.metric] = (tasks.base[tk.metric] || 0) + tk.target;
+  const tdone = PVZ.meta.taskList().find((t) => t.id === tk.id);
+  const tr = PVZ.meta.claimTask(tk.id);
+  const tr2 = PVZ.meta.claimTask(tk.id);
+  check('ежедневная задача выдаёт награду один раз',
+    tdone.done && tr.ok && !tr2.ok && PVZ.state.premium().coins >= tc0 + tk.coins,
+    JSON.stringify({ tdone, tr, tr2 }));
+
+  PVZ.state.newGame();
+  PVZ.state.data.meta = PVZ.state.fresh().meta;
+  PVZ.state.data.totals.served = 100;
+  PVZ.state.data.totals.days = 1;
+  const ac0 = PVZ.state.premium().coins;
+  PVZ.meta.checkAchievements();
+  check('достижение выдаётся и сохраняется',
+    !!PVZ.state.data.meta.achievements.served_100 && PVZ.state.premium().coins > ac0,
+    JSON.stringify(PVZ.state.data.meta.achievements));
+
+  PVZ.cast.CHARS.forEach((ch) => { PVZ.state.data.cast.met[ch.id] = 1; });
+  PVZ.meta.checkAchievements();
+  check('коллекция персонажей даёт финальную награду', PVZ.state.data.meta.collectionReward === true);
+
+  PVZ.state.data.meta = PVZ.state.fresh().meta;
+  PVZ.meta.recordShift({ day: 3, earned: 5000, rating: 4.9, served: 12, complaints: 0, plan: 10, mode: 'story' });
+  check('рекорды смены обновляются',
+    PVZ.state.data.meta.records.bestShiftMoney === 5000 &&
+    PVZ.state.data.meta.records.bestRating === 4.9 &&
+    PVZ.state.data.meta.records.perfectShifts === 1,
+    JSON.stringify(PVZ.state.data.meta.records));
+
+  PVZ.state.save();
+  const savedDaily = PVZ.state.data.meta.login.last;
+  PVZ.state.load();
+  check('мета-прогресс переживает сохранение и загрузку',
+    !!(PVZ.state.data.meta && PVZ.state.data.meta.login.last === savedDaily));
+
+  // старый сейв без meta должен загрузиться и получить мета-прогресс
+  const oldSave = PVZ.state.fresh();
+  delete oldSave.meta;
+  localStorage.setItem(PVZ.state.SAVE_KEY, JSON.stringify(oldSave));
+  PVZ.state.load();
+  check('старый сейв без мета-прогресса загружается', !!(PVZ.state.data && PVZ.state.data.meta));
+
+  const metaScene = PVZ.scenes.meta({ from: 'menu' });
+  metaScene.enter();
+  step(metaScene, 2);
+  check('экран наград и рекордов рисуется без ошибок', !!metaScene);
+}
+
 if (errors.length) {
   console.log('FAILED (' + errors.length + '):');
   errors.slice(0, 14).forEach((e) => console.log(' - ' + e));
   process.exit(1);
 }
-console.log('OK: сцены, живой рейтинг, подписи без цифр, отложенные последствия, бесконечный режим, сюжет мафии (куратор, ящик, услуга, улики, 5 концов), события дня, финал, магазин, Banana store, кот, живые покупатели, сюжетные знакомые, мессенджер с выбором ответов, пятнадцать постоянных персонажей с личными историями, коллекция посетителей, рекомендации, кривая толпы, забытые посылки, живые выдачи с примеркой, девять особых гостей смен, три раздела доната и мобильные диалоги работают');
+console.log('OK: сцены, живой рейтинг, подписи без цифр, отложенные последствия, бесконечный режим, сюжет мафии (куратор, ящик, услуга, улики, 5 концов), события дня, финал, магазин, Banana store, кот, живые покупатели, сюжетные знакомые, мессенджер с выбором ответов, пятнадцать постоянных персонажей с личными историями, коллекция посетителей, рекомендации, кривая толпы, забытые посылки, живые выдачи с примеркой, девять особых гостей смен, три раздела доната, мобильные диалоги и мета-прогресс работают');
 

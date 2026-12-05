@@ -1,7 +1,7 @@
 /* Офлайн-кэш браузерной версии «ПВЗ: Смена».
    Регистрируется только по https (GitHub Pages), поэтому file:// и APK
    работают без service worker. При выпуске новой версии меняйте CACHE. */
-const CACHE = 'pvz-smena-2.2.5';
+const CACHE = 'pvz-smena-2.3.0';
 const ASSETS = [
   './',
   './index.html',

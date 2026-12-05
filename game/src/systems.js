@@ -573,6 +573,9 @@
     this.panel = { x: 120, y: 240, w: 1040, h: 426 };
     this.portrait = { x: 92, y: 594, r: 52 };
     this.choiceRects = [];
+    this.page = 0;
+    this.pageCount = 1;
+    this.pageRect = null;
     this.layoutChoices();
   }
   /* Раскладка вариантов в духе The Walking Dead: стопка у правого нижнего
@@ -611,6 +614,27 @@
     this.tt += dt;
     if (this.revealed < this.full) this.revealed = Math.min(this.full, this.revealed + dt * 90);
   };
+  function choiceRisks(c) {
+    var out = [];
+    var fx = c && c.fx;
+    function add(icon, val, col) { if (val) out.push({ icon: icon, val: val, col: col }); }
+    if (fx) {
+      if (fx.time) add('⏱', (fx.time > 0 ? '+' : '') + fx.time + 'м', '#b5652a');
+      if (fx.money) add('₽', (fx.money > 0 ? '+' : '') + fx.money, fx.money >= 0 ? '#4f7a43' : '#b8564a');
+      if (fx.rating) add('★', (fx.rating > 0 ? '+' : '') + Number(fx.rating).toFixed(2).replace('.', ','), fx.rating >= 0 ? '#4f7a43' : '#b8564a');
+      if (fx.patience) add('⏳', (fx.patience > 0 ? '+' : '') + Math.round(fx.patience * 100) + '%', fx.patience >= 0 ? '#4f7a43' : '#b8564a');
+      if (fx.heat) add('⚠', '+' + fx.heat, '#b8564a');
+      if (fx.proof) add('🔍', '+' + fx.proof, '#5b7fb0');
+      if (fx.rel) add('♥', (fx.rel > 0 ? '+' : '') + fx.rel, fx.rel >= 0 ? '#4f7a43' : '#b8564a');
+    }
+    if (c && c.mafia) {
+      if (c.mafia.dirt) add('⚠', '+' + c.mafia.dirt, '#b8564a');
+      if (c.mafia.proof) add('🔍', '+' + c.mafia.proof, '#5b7fb0');
+      if (c.mafia.trust) add('♥', (c.mafia.trust > 0 ? '+' : '') + c.mafia.trust, c.mafia.trust >= 0 ? '#4f7a43' : '#b8564a');
+    }
+    return out.slice(0, 3);
+  }
+
   Dialogue.prototype.draw = function (ctx) {
     var W = 1280, H = 720;
     var compact = !!art.compact;
@@ -643,7 +667,7 @@
     var nameY = compact ? 512 : 386;
     var textTop = compact ? 536 : 418;
     var textW = compact ? 1114 : 466;
-    var textSize = compact ? 15 : 20;
+    var textSize = compact ? 16 : 20;
     var lineH = compact ? 18 : 27;
     var maxLines = compact ? 5 : 7;
 
@@ -683,15 +707,39 @@
     art.txt(ctx, this.name, nx0, nameY, compact ? 20 : 20, '#7a3b2e', 800);
 
     // Реплика с проявлением — тёмными чернилами на бумаге.
-    var shown = this.text.slice(0, Math.floor(this.revealed));
-    var lines = U.wrapLines(ctx, shown, textW, textSize, 600);
+    // Если текст не помещается, он делится на страницы, а не обрезается краем.
     var fullLines = U.wrapLines(ctx, this.text, textW, textSize, 600);
-    if (fullLines.length > maxLines && lines.length >= maxLines && this.revealed >= this.full) {
-      lines[maxLines - 1] = lines[maxLines - 1].replace(/\s+\S*$/, '') + '…';
+    var choiceTop = compact && this.choiceRects.length ? this.choiceRects[0].y : (page.y + page.h);
+    var textBottom = compact ? Math.min(page.y + page.h - 18, choiceTop - 10) : page.y + page.h - 20;
+    maxLines = Math.max(3, Math.floor((textBottom - textTop) / lineH));
+    this.pageCount = Math.max(1, Math.ceil(fullLines.length / maxLines));
+    if (this.page >= this.pageCount) this.page = this.pageCount - 1;
+    if (this.page < 0) this.page = 0;
+    var lines;
+    if (this.page === 0 && this.revealed < this.full) {
+      lines = U.wrapLines(ctx, this.text.slice(0, Math.floor(this.revealed)), textW, textSize, 600).slice(0, maxLines);
+    } else {
+      var start = this.page * maxLines;
+      lines = fullLines.slice(start, start + maxLines);
+      if (start + maxLines < fullLines.length && lines.length) {
+        lines[lines.length - 1] = lines[lines.length - 1].replace(/\s+\S*$/, '') + '…';
+      }
     }
-    lines.slice(0, maxLines).forEach(function (l, idx) {
+    lines.forEach(function (l, idx) {
       art.txt(ctx, l, nx0, textTop + idx * lineH, textSize, '#33404b', 600);
     });
+
+    // страница длинной реплики: маленькая бумажная кнопка «1/2 →»
+    this.pageRect = null;
+    if (this.pageCount > 1) {
+      var pgW = compact ? 92 : 84, pgH = compact ? 26 : 24;
+      var pg = { x: page.x + page.w - pgW - 16, y: page.y + (compact ? 14 : 16), w: pgW, h: pgH };
+      this.pageRect = pg;
+      var pgHov = U.hit(pg, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
+      art.fillRR(ctx, pg.x, pg.y, pg.w, pg.h, 8, pgHov ? 'rgba(201,162,39,0.28)' : 'rgba(120,95,70,0.12)');
+      art.txt(ctx, (this.page + 1) + '/' + this.pageCount + ' →', pg.x + pg.w / 2, pg.y + pgH / 2 + 5,
+        compact ? 12 : 11, pgHov ? '#7a3b2e' : 'rgba(70,82,92,0.7)', 800, 'center');
+    }
 
     // Варианты — бумажные полоски из той же тетради.
     var n = this.choices.length;
@@ -714,7 +762,9 @@
       art.strokeRR(ctx, rx, r.y, r.w, r.h, 7,
         hover ? '#d97b2f' : 'rgba(120,95,70,0.36)', hover ? 2 : 1.2);
       // текст варианта: до двух строк, без подсказок и номеров
-      var labelW = r.w - (compact ? 44 : 62);
+      var risks = choiceRisks(c);
+      var riskW = risks.length ? (compact ? 74 : 100) : 0;
+      var labelW = r.w - (compact ? 44 : 62) - riskW;
       var labelLines = U.wrapLines(ctx, c.label, labelW, lsize, 700);
       if (labelLines.length > 2) {
         lsize = compact ? 15 : 15;
@@ -728,6 +778,20 @@
       labelLines.forEach(function (ln, li) {
         art.txt(ctx, ln, rx + (compact ? 22 : 42), y0 + li * lh, lsize, hover ? '#7a3b2e' : '#2f3a45', 700);
       });
+      // понятные иконки последствий: время / деньги / рейтинг / риск
+      if (risks.length) {
+        var riskX = rx + r.w - (compact ? 38 : 52);
+        var riskY = r.y + (r.h - risks.length * 14) / 2 + 10;
+        ctx.strokeStyle = 'rgba(120,95,70,0.14)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(riskX - (compact ? 28 : 42), r.y + 9);
+        ctx.lineTo(riskX - (compact ? 28 : 42), r.y + r.h - 9);
+        ctx.stroke();
+        risks.forEach(function (rk, ri) {
+          art.txt(ctx, rk.icon + ' ' + rk.val, riskX, riskY + ri * 14, compact ? 11 : 10, rk.col, 800, 'center');
+        });
+      }
       ctx.restore();
     }
 
@@ -738,6 +802,15 @@
       if (U.hit(this.choiceRects[i], x, y)) return i;
     }
     return -1;
+  };
+  Dialogue.prototype.hitPage = function (x, y) {
+    return !!(this.pageRect && U.hit(this.pageRect, x, y));
+  };
+  Dialogue.prototype.nextPage = function () {
+    if (this.pageCount <= 1) return false;
+    this.page = (this.page + 1) % this.pageCount;
+    this.revealed = this.full;
+    return true;
   };
   sys.Dialogue = Dialogue;
 

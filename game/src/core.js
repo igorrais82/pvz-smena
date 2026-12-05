@@ -409,6 +409,17 @@
         // бесконечный режим: вместо оброка — аренда, вместо финала — рекорд
         rent: { unpaid: 0, paidTotal: 0, lastDemand: 0, strikes: 0 },
         endlessBest: { day: 0, money: 0, served: 0 },
+        // мета-прогресс между забегами: вход, задачи, достижения, рекорды
+        meta: {
+          login: { last: '', streak: 0, grace: '' },
+          tasks: { date: '', list: [] },
+          week: { start: '', base: null, claimed: false },
+          achievements: {},
+          records: { bestShiftMoney: 0, bestRating: 0, bestServed: 0, perfectShifts: 0, bestEndlessDay: 0 },
+          seenTips: [],
+          collectionReward: false,
+          lastRecord: ''
+        },
         // пасхалки: какие секреты уже находили (по id)
         eggs: [],
         eggPets: 0,      // сколько раз погладили кота
@@ -425,12 +436,14 @@
     newGame: function (mode) {
       var keepPremium = this.data && this.data.premium ? JSON.parse(JSON.stringify(this.data.premium)) : null;
       var keepSettings = this.data && this.data.settings ? JSON.parse(JSON.stringify(this.data.settings)) : null;
+      var keepMeta = this.data && this.data.meta ? JSON.parse(JSON.stringify(this.data.meta)) : null;
       var keepApps = this.data && Array.isArray(this.data.apps) ? this.data.apps.filter(function (id) {
         return id === 'premium' || id === 'appstore' || id === 'phone' || id === 'chat';
       }) : null;
       this.data = this.fresh();
-      // Premium-покупки — мета-прогресс: не теряются при новом забеге
+      // Premium-покупки и ежедневный прогресс — мета-прогресс: не теряются при новом забеге
       if (keepPremium) this.data.premium = keepPremium;
+      if (keepMeta) this.data.meta = keepMeta;
       if (keepSettings) this.data.settings = Object.assign(this.data.settings, keepSettings);
       if (keepApps) {
         keepApps.forEach(function (id) { if (this.data.apps.indexOf(id) < 0) this.data.apps.push(id); }, this);
@@ -461,6 +474,7 @@
         cat: prev.cat || null,
         catStory: prev.catStory || null,
         premium: prev.premium ? JSON.parse(JSON.stringify(prev.premium)) : null,
+        meta: prev.meta ? JSON.parse(JSON.stringify(prev.meta)) : null,
         endlessBest: Object.assign({ day: 0, money: 0, served: 0 }, prev.endlessBest || {})
       } : null;
       this.data = this.fresh();
@@ -469,6 +483,7 @@
       this.data.freed = true;
       if (keep) Object.assign(this.data, keep);
       if (!this.data.premium) this.data.premium = this.fresh().premium;
+      if (!this.data.meta) this.data.meta = this.fresh().meta;
       this.save();
       return this.data;
     },

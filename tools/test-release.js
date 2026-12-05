@@ -64,7 +64,7 @@ global.URLSearchParams = URLSearchParams;
 /* Релизная сборка */
 global.PVZ_RELEASE = true;
 
-for (const f of ['core.js', 'music.js', 'pay.js', 'ads.js', 'art.js', 'systems.js', 'talks.js', 'cast.js', 'serve.js', 'boxes.js', 'apps.js', 'scenes.js', 'main.js']) {
+for (const f of ['core.js', 'music.js', 'pay.js', 'ads.js', 'art.js', 'systems.js', 'talks.js', 'cast.js', 'serve.js', 'boxes.js', 'apps.js', 'scenes.js', 'meta.js', 'main.js']) {
   try {
     vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), { filename: f });
   } catch (e) {

@@ -1,6 +1,16 @@
-/* Замер экономики: сколько реально зарабатывает пункт за день при честной игре */
+/* Замер экономики: сколько реально зарабатывает пункт за день при честной игре.
+   Запуск: node tools/review-economy.js (headless) или вставить в консоль игры. */
+if (typeof PVZ === 'undefined') require('./lib/headless').boot();
 (async function () {
-  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  // В headless-режиме нет requestAnimationFrame: сами прокручиваем сцену.
+  const wait = async (ms) => {
+    const steps = Math.max(1, Math.round(ms / 16));
+    for (let i = 0; i < steps; i++) {
+      const sc = PVZ.game.scene;
+      if (sc && sc.update) sc.update(1 / 60);
+    }
+    await Promise.resolve();
+  };
   PVZ.state.newGame();
   PVZ.state.data.money = 0;
   PVZ.state.data.apps = ['appstore', 'phone', 'terminal', 'market', 'reviews'];
@@ -65,4 +75,9 @@
   out.mafia5 = PVZ.sys.mafiaDemand(5);
   out.mafia10 = PVZ.sys.mafiaDemand(10);
   return out;
-})()
+})().then(function (out) {
+  if (out) console.log(JSON.stringify(out, null, 2));
+}).catch(function (e) {
+  console.error(e && e.stack ? e.stack : e);
+  process.exit(1);
+});
