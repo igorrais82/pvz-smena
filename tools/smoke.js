@@ -1473,6 +1473,9 @@ PVZ.input.down = false;
   check('быстрый старт: приложения установлены', PVZ.apps.coreReady());
   check('быстрый старт: поставка уже на полках', qst.orders.filter((o) => o.state === 'new').length === 0 && qst.stats.received > 0);
   check('быстрый старт: короткое обучение выдаче', !!(qst.tut && qst.tut.on && qst.tut.quick && qst.tut.steps.length === 5), qst.tut && qst.tut.steps.length);
+  check('обучение: у каждого шага есть заголовок, действие и цель',
+    !!(qst.tut && qst.tut.steps.every((ts) => ts.title && ts.action && ts.target && ts.where)),
+    qst.tut ? qst.tut.steps.map((ts) => ts.id + ':' + (ts.title ? 't' : '-') + (ts.action ? 'a' : '-') + (ts.target ? 'g' : '-')).join(' ') : 'no tut');
   step(quickScene, 300);
   check('быстрый старт: первый покупатель уже пришёл', !!(qst.customer || qst.queue.length), 'queue=' + qst.queue.length);
 

@@ -1073,68 +1073,141 @@
     }
 
     /* ---------------- обучение первой смены ---------------- */
-    var TUT_PANEL = { x: 930, y: 104, w: 332, h: 146 };
-    // на телефоне обучение — тонкая полоса сверху, а не окно на пол-экрана
-    var TUT_PANEL_COMPACT = { x: 16, y: 12, w: 1120, h: 96 };
-    function tutPanel() {
-      return art.compact ? TUT_PANEL_COMPACT : TUT_PANEL;
+    var TUT_PANEL = { x: 884, y: 96, w: 380, h: 196 };
+    var TUT_PANEL_LEFT = { x: 270, y: 96, w: 380, h: 196 };
+    // на телефоне обучение — полоса сверху до двери склада, а не окно на пол-экрана
+    var TUT_PANEL_COMPACT = { x: 16, y: 8, w: 1120, h: 114 };
+    function tutPanel(step) {
+      if (art.compact) return TUT_PANEL_COMPACT;
+      var t = step;
+      if (!t && st.tut) t = tutSteps()[st.tut.idx];
+      var tr = t ? tutTargetRect(t) : null;
+      // если цель справа (входная дверь), панель уходит влево, чтобы не закрыть её
+      return (tr && (tr.x + tr.w / 2) > 660) ? TUT_PANEL_LEFT : TUT_PANEL;
     }
     function tutSkipRect() {
       var p = tutPanel();
       return art.compact
-        ? { x: p.x + p.w - 196, y: p.y + p.h - 30, w: 184, h: 22 }
-        : { x: p.x + p.w - 196, y: p.y + p.h - 34, w: 184, h: 26 };
+        ? { x: p.x + p.w - 190, y: p.y + p.h - 28, w: 180, h: 22 }
+        : { x: p.x + p.w - 190, y: p.y + p.h - 34, w: 180, h: 24 };
     }
     var TUT_STEPS = [
       {
-        id: 'hall', text: 'Пройдите в зал: нажмите на дверь справа от стойки или смахните вправо.',
-        check: function () { return st.view === 'hall'; }, where: '→ в зал'
+        id: 'hall',
+        title: 'Перейдите в зал',
+        action: 'ЗАЛ',
+        text: 'Дверь справа от стойки.\nНа телефоне можно смахнуть вправо.',
+        check: function () { return st.view === 'hall'; },
+        target: 'hallDoor', where: 'дверь в зал'
       },
       {
-        id: 'light', text: 'Включите свет: выключатель на стене у примерочной.',
-        check: function () { return st.lightsOn; }, target: 'light', where: 'выключатель'
+        id: 'light',
+        title: 'Включите свет',
+        action: 'ВЫКЛЮЧАТЕЛЬ',
+        text: 'Выключатель на стене\nрядом с примерочной.',
+        check: function () { return st.lightsOn; },
+        target: 'light', where: 'выключатель'
       },
       {
         id: 'apps',
-        text: 'Вернитесь к стойке и откройте ноутбук (L). В «App Market» установите «Терминал ПВЗ», «Маркет ПВЗ» и «Отзывы» — без них смену не открыть.',
-        check: function () { return PVZ.apps.coreReady(); }, target: 'laptop', where: 'App Market'
+        title: 'Установите приложения',
+        action: 'APP MARKET',
+        text: 'Откройте ноутбук.\nВ App Market поставьте «Терминал ПВЗ»,\n«Маркет ПВЗ» и «Отзывы».',
+        check: function () { return PVZ.apps.coreReady(); },
+        target: 'laptop', where: 'ноутбук → App Market'
       },
       {
-        id: 'terminal', text: 'Откройте смену в терминале (T) — или через ноутбук (L → Терминал).',
-        check: function () { return st.shiftOpen; }, target: 'laptop', where: 'терминал'
+        id: 'terminal',
+        title: 'Откройте смену',
+        action: 'ТЕРМИНАЛ',
+        text: 'Ноутбук → Терминал.\nНа компьютере можно нажать T.',
+        check: function () { return st.shiftOpen; },
+        target: 'laptop', where: 'терминал'
       },
       {
-        id: 'receive', text: 'На складе (дверь слева) нажмите на коробку и перетащите её в свободную ячейку стеллажа. На телефоне можно просто коснуться коробки — она встанет на свободную полку.',
-        check: function () { return st.stats.received > 0 && supplyOrders().length === 0; }, where: '← на склад'
+        id: 'receive',
+        title: 'Разложите поставку',
+        action: 'СКЛАД',
+        text: function () {
+          return st.view === 'warehouse'
+            ? 'Коснитесь коробки — она встанет\nна свободную полку.'
+            : 'Дверь слева ведёт на склад.\nТам разложите коробки по полкам.';
+        },
+        check: function () { return st.stats.received > 0 && supplyOrders().length === 0; },
+        target: function () { return st.view === 'warehouse' ? 'supply' : 'warehouseDoor'; },
+        where: function () { return st.view === 'warehouse' ? 'коробка' : '← дверь склада'; }
       },
       {
-        id: 'door', text: 'Вернитесь в зал и откройте входную дверь — первый покупатель уже ждёт.',
-        check: function () { return st.phase === 'day' && st.doorOpen; }, target: 'door', where: 'дверь'
+        id: 'door',
+        title: 'Откройте входную дверь',
+        action: 'ДВЕРЬ',
+        text: 'Вернитесь в зал.\nПервый покупатель уже ждёт.',
+        check: function () { return st.phase === 'day' && st.doorOpen; },
+        target: 'door', where: 'входная дверь'
       },
       {
-        id: 'scan', text: 'Покупатель у стойки. Возьмите сканер слева, нажмите на покупателя и отсканируйте код с его телефона.',
-        check: function () { var c = st.customer; return !!(c && (c.codeScanned || c.dictated)); }, target: 'scanner', where: 'сканер'
+        id: 'scan',
+        title: 'Отсканируйте код',
+        action: 'СКАНЕР',
+        text: function () {
+          return st.scannerHeld
+            ? 'Сканер в руке.\nКоснитесь покупателя — код считан.'
+            : 'Возьмите сканер слева от стола.\nЗатем коснитесь покупателя.';
+        },
+        check: function () { var c = st.customer; return !!(c && (c.codeScanned || c.dictated)); },
+        target: function () { return st.scannerHeld ? 'customer' : 'scanner'; },
+        where: function () { return st.scannerHeld ? 'покупатель' : 'сканер'; }
       },
       {
         id: 'fetch',
-        text: function () { return 'Заказ в ячейке ' + (st.targetOrder ? st.targetOrder.cell : '—') + '. Пройдите на склад (←) и возьмите посылку.'; },
-        check: function () { return !!st.held; }, where: '← на склад'
+        title: 'Возьмите посылку',
+        action: 'СКЛАД',
+        text: function () {
+          var o = tutTargetOrder();
+          return 'Дверь слева ведёт на склад.\nЗаказ в ячейке ' + (o ? o.cell : '—') + '.';
+        },
+        check: function () { return !!st.held; },
+        target: function () { return st.view === 'warehouse' ? 'rack' : 'warehouseDoor'; },
+        where: function () {
+          var o = tutTargetOrder();
+          return st.view === 'warehouse' ? ('ячейка ' + (o ? o.cell : '—')) : '← дверь склада';
+        }
       },
       {
-        id: 'parcel', text: 'Посылка в руках. Нажмите на свободное место слева на столе, чтобы положить её, затем возьмите сканер и отсканируйте штрихкод на коробке.',
-        check: function () { return !!(st.held && st.held.onTable && st.held.scanned); }, target: 'parcel', where: 'стол'
+        id: 'parcel',
+        title: 'Положите посылку на стол',
+        action: 'СТОЛ',
+        text: function () {
+          return (st.held && st.held.onTable)
+            ? 'Посылка на столе.\nВозьмите сканер и отсканируйте штрихкод.'
+            : 'Нажмите на свободное место на столе.\nЗатем отсканируйте штрихкод.';
+        },
+        check: function () { return !!(st.held && st.held.onTable && st.held.scanned); },
+        target: 'parcel', where: function () { return st.held && st.held.onTable ? 'штрихкод' : 'место на столе'; }
       },
       {
-        id: 'unpack', text: 'Коробка на столе. Нажмите на неё: возьмите нож, проведите им по скотчу, затем ножницами разрежьте пакет и достаньте товар.',
-        check: function () { return !!(st.held && st.held.unpacked); }, target: 'parcel', where: 'вскрыть коробку'
+        id: 'unpack',
+        title: 'Вскройте коробку',
+        action: 'НОЖ И НОЖНИЦЫ',
+        text: 'Коробка на столе.\nНожом проведите по скотчу,\nножницами — по пакету.',
+        check: function () { return !!(st.held && st.held.unpacked); },
+        target: 'parcel', where: 'коробка'
       },
       {
-        id: 'give', text: 'Товар у вас в руках. Нажмите на покупателя и отдайте заказ.',
-        check: function () { return st.stats.served > 0; }, target: 'customer', where: 'покупатель'
+        id: 'give',
+        title: 'Отдайте заказ',
+        action: 'ПОКУПАТЕЛЬ',
+        text: 'Товар у вас в руках.\nКоснитесь покупателя и отдайте заказ.',
+        check: function () { return st.stats.served > 0; },
+        target: 'customer', where: 'покупатель'
       },
       {
-        id: 'evening', text: 'Вечер: закройте дверь, уберите мусор, сдайте возвраты, сверьте кассу и закройте смену в терминале.',
-        check: function () { return st.phase === 'evening' && eveningReady(); }, where: 'вечер'
+        id: 'evening',
+        title: 'Закройте смену',
+        action: 'ТЕРМИНАЛ',
+        text: 'Закройте дверь, уберите мусор,\nсдайте возвраты и сверьте кассу.\nЗатем закройте смену в терминале.',
+        check: function () { return st.phase === 'evening' && eveningReady(); },
+        target: 'terminal', where: 'терминал'
       }
     ];
 
@@ -1194,22 +1267,49 @@
         PVZ.audio.ok();
         if (st.tut.idx < steps.length) {
           var nx = steps[st.tut.idx];
-          var ntx = typeof nx.text === 'function' ? nx.text() : nx.text;
+          var ntx = tutValue(nx, 'title', typeof nx.text === 'function' ? nx.text() : nx.text);
           msg('Обучение · шаг ' + (st.tut.idx + 1) + '/' + steps.length + ': ' + ntx, 'info');
         }
       }
       if (st.tut.idx >= steps.length) tutFinish();
     }
 
+    function tutValue(step, key, fallback) {
+      var v = step ? step[key] : null;
+      if (typeof v === 'function') v = v();
+      return v == null || v === '' ? (fallback || '') : v;
+    }
+
+    function tutTargetOrder() {
+      if (st.targetOrder) return st.targetOrder;
+      if (st.customer && typeof firstOrderFor === 'function') {
+        var o = firstOrderFor(st.customer);
+        if (o) { st.targetOrder = o; return o; }
+      }
+      return null;
+    }
+
     function tutTargetRect(step) {
-      if (!step || !step.target) return null;
+      if (!step) return null;
+      var target = typeof step.target === 'function' ? step.target() : step.target;
+      if (!target) return null;
       var L = art.LAYOUT;
-      if (step.target === 'light' && st.view === 'hall') return L.hall.light;
-      if (step.target === 'door' && st.view === 'hall') return L.hall.door;
-      if (step.target === 'laptop' && st.view === 'counter') return L.counter.laptop;
-      if (step.target === 'scanner' && st.view === 'counter') return L.counter.scanner;
-      if (step.target === 'parcel' && st.view === 'counter') return L.counter.parcelOnTable;
-      if (step.target === 'customer' && st.view === 'counter' && st.customer) {
+      if (target === 'hallDoor' && st.view === 'counter') return L.counter.entrance;
+      if (target === 'warehouseDoor' && st.view === 'counter') return L.counter.warehouseDoor;
+      if (target === 'light' && st.view === 'hall') return L.hall.light;
+      if (target === 'door') return st.view === 'hall' ? L.hall.door : L.counter.entrance;
+      if (target === 'laptop' && st.view === 'counter') return L.counter.laptop;
+      if (target === 'terminal' && st.view === 'counter') return L.counter.laptop;
+      if (target === 'scanner' && st.view === 'counter') return L.counter.scanner;
+      if (target === 'parcel' && st.view === 'counter') return L.counter.parcelOnTable;
+      if (target === 'supply' && st.view === 'warehouse') return supplyRect(0);
+      if (target === 'rack' && st.view === 'warehouse') {
+        var o = tutTargetOrder();
+        var cell = o && o.cell;
+        var rack = cell ? cell.charAt(0) : (st.rack || 'A');
+        return L.warehouse['rack' + rack] || L.warehouse.rackA;
+      }
+      if (target === 'customer' && st.view === 'counter' && st.customer) {
         return { x: st.customer.vx - 90, y: st.customer.vgy - st.customer.vh * 0.82, w: 180, h: st.customer.vh * 0.84 };
       }
       return null;
@@ -1220,54 +1320,140 @@
       var steps = tutSteps();
       var step = steps[st.tut.idx];
       if (!step) return;
-      var p = tutPanel();
+      var p = tutPanel(step);
       var compact = !!art.compact;
-      var tx = typeof step.text === 'function' ? step.text() : step.text;
-      if (compact) {
-        art.paper(ctx, p.x, p.y, p.w, p.h, {
-          r: 10, step: 16, margin: false, tape: true, torn: false, shadow: 6, seed: 1.9
-        });
-        art.txt(ctx, 'ОБУЧЕНИЕ · ПЕРВАЯ СМЕНА', p.x + 16, p.y + 22, 12, '#7a3b2e', 800);
-        art.txt(ctx, (st.tut.idx + 1) + ' / ' + steps.length,
-          p.x + p.w - 16, p.y + 22, 12, '#9a6a1f', 800, 'right');
-        var tutLines = U.wrapLines(ctx, tx, p.w - 220, 15, 600).slice(0, 2);
-        tutLines.forEach(function (line, li) {
-          art.txt(ctx, line, p.x + 16, p.y + 46 + li * 19, 15, '#33404b', 600);
-        });
-        if (step.where) art.txt(ctx, step.where, p.x + 16, p.y + p.h - 12, 12, 'rgba(122,59,46,0.78)', 700);
+      var stepNo = st.tut.idx + 1;
+      var flash = Math.min(1, st.tut.flash || 0);
+      var accent = flash > 0 ? '#4f7a43' : '#c9a227';
+      var action = String(tutValue(step, 'action', 'ШАГ')).toUpperCase();
+      var title = tutValue(step, 'title', '');
+      var body = tutValue(step, 'text', '');
+      var where = tutValue(step, 'where', '');
+
+      art.paper(ctx, p.x, p.y, p.w, p.h, {
+        r: compact ? 10 : 12, step: compact ? 16 : 18,
+        margin: false, tape: true, torn: false,
+        shadow: compact ? 7 : 10, seed: 1.9
+      });
+      // цветная кромка: зелёная после выполненного шага
+      art.fillRR(ctx, p.x + 8, p.y + 10, 4, p.h - 20, 2, accent);
+
+      var headerY = compact ? p.y + 21 : p.y + 25;
+      art.txt(ctx, 'ОБУЧЕНИЕ · ' + action, p.x + 18, headerY,
+        compact ? 11.5 : 11, '#7a3b2e', 800);
+      var counter = stepNo + ' / ' + steps.length;
+      if (flash > 0) {
+        art.txt(ctx, '✓', p.x + p.w - 18, headerY, compact ? 13 : 12, '#4f7a43', 900, 'right');
+        art.txt(ctx, counter, p.x + p.w - 40, headerY, compact ? 11.5 : 11, accent, 800, 'right');
       } else {
-        art.paper(ctx, p.x, p.y, p.w, p.h, {
-          r: 12, step: 18, margin: false, tape: true, torn: false, shadow: 8, seed: 1.9
-        });
-        art.txt(ctx, 'ОБУЧЕНИЕ · ПЕРВАЯ СМЕНА', p.x + 18, p.y + 24, 11, '#7a3b2e', 800);
-        art.txt(ctx, (st.tut.idx + 1) + ' / ' + steps.length, p.x + p.w - 18, p.y + 24, 11, '#9a6a1f', 800, 'right');
-        wrap(ctx, tx, p.x + 18, p.y + 50, p.w - 36, 12.5, '#33404b', 600, 16);
-        if (step.where) art.txt(ctx, step.where, p.x + 18, p.y + p.h - 40, 11, 'rgba(122,59,46,0.78)', 700);
+        art.txt(ctx, counter, p.x + p.w - 18, headerY, compact ? 11.5 : 11, '#9a6a1f', 800, 'right');
       }
+
+      // сегменты прогресса
+      var pbX = p.x + 18, pbW = p.w - 36;
+      var pbY = compact ? p.y + 30 : p.y + 36;
+      var pbH = compact ? 3 : 4;
+      var segGap = 4;
+      var segW = Math.max(4, (pbW - (steps.length - 1) * segGap) / steps.length);
+      for (var si = 0; si < steps.length; si++) {
+        var segCol = si < stepNo - 1 ? 'rgba(122,59,46,0.48)'
+          : si === stepNo - 1 ? accent : 'rgba(120,95,70,0.16)';
+        art.fillRR(ctx, pbX + si * (segW + segGap), pbY, segW, pbH, pbH / 2, segCol);
+      }
+
+      // заголовок шага
+      var titleY = compact ? p.y + 52 : p.y + 68;
+      var titleSize = compact ? 18 : 19;
+      var tf = art.fitTxt(ctx, title, p.w - 36, titleSize, 800, compact ? 14 : 15);
+      art.txt(ctx, tf.text, p.x + 18, titleY, tf.size, '#2f3a45', 800);
+
+      // инструкция: явные переносы строк сохраняем
+      var bodyY = compact ? p.y + 72 : p.y + 96;
+      var bodySize = compact ? 14 : 14;
+      var bodyLine = compact ? 17 : 18;
+      var maxLines = compact ? 2 : 4;
+      var bodyW = p.w - (compact ? 260 : 36);
+      var lines = [];
+      String(body).split('\n').forEach(function (part) {
+        U.wrapLines(ctx, part, bodyW, bodySize, 600).forEach(function (line) {
+          lines.push(line);
+        });
+      });
+      lines.slice(0, maxLines).forEach(function (line, li) {
+        art.txt(ctx, line, p.x + 18, bodyY + li * bodyLine, bodySize, '#33404b', 600);
+      });
+
+      if (where) {
+        var whereFit = art.fitTxt(ctx, '→ ' + String(where).replace(/^[←→]\s*/, ''), p.w - (compact ? 220 : 210), compact ? 12 : 11.5, 700, 9);
+        art.txt(ctx, whereFit.text, p.x + 18, compact ? p.y + p.h - 10 : p.y + p.h - 30,
+          whereFit.size, 'rgba(122,59,46,0.82)', 700);
+      }
+
       var sk = tutSkipRect();
       var skh = U.hit(sk, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
-      art.txt(ctx, 'Пропустить обучение', sk.x + sk.w, sk.y + (compact ? 15 : 16), compact ? 12 : 11, skh ? '#b8564a' : 'rgba(70,82,92,0.55)', 700, 'right');
+      art.txt(ctx, 'Пропустить обучение', sk.x + sk.w, sk.y + (compact ? 15 : 16),
+        compact ? 12 : 11, skh ? '#b8564a' : 'rgba(70,82,92,0.55)', 700, 'right');
 
+      /* Указатель: пунктир от панели к цели + стрелка и бегущая точка. */
       var tr = tutTargetRect(step);
       if (tr) {
         var pulse = 0.55 + 0.45 * Math.sin(st.t * 4.5);
         ctx.save();
+        ctx.fillStyle = 'rgba(255,212,121,' + (0.10 + pulse * 0.08).toFixed(2) + ')';
+        art.rr(ctx, tr.x - 8, tr.y - 8, tr.w + 16, tr.h + 16, 14);
+        ctx.fill();
         ctx.setLineDash([10, 8]);
         ctx.strokeStyle = 'rgba(255,206,130,' + (0.45 + pulse * 0.5) + ')';
         ctx.lineWidth = 3;
         art.rr(ctx, tr.x - 6, tr.y - 6, tr.w + 12, tr.h + 12, 12);
         ctx.stroke();
         ctx.restore();
-        // стрелка-указатель
-        var arrowMin = compact ? p.y + p.h + 14 : 104;
-        var ax = tr.x + tr.w / 2, ay = Math.max(arrowMin, tr.y - 28 - Math.sin(st.t * 4) * 5);
+
+        var tcx = tr.x + tr.w / 2, tcy = tr.y + tr.h / 2;
+        var sx = U.clamp(tcx, p.x + 24, p.x + p.w - 24);
+        var sy = U.clamp(tcy, p.y + 24, p.y + p.h - 24);
+        // ближайшая точка панели — чтобы линия не шла сквозь текст
+        if (tcx < p.x) { sx = p.x; sy = U.clamp(tcy, p.y + 24, p.y + p.h - 24); }
+        else if (tcx > p.x + p.w) { sx = p.x + p.w; sy = U.clamp(tcy, p.y + 24, p.y + p.h - 24); }
+        else if (tcy > p.y + p.h) { sx = U.clamp(tcx, p.x + 24, p.x + p.w - 24); sy = p.y + p.h; }
+        else { sx = p.x + p.w; sy = U.clamp(tcy, p.y + 24, p.y + p.h - 24); }
+        var ex = U.clamp(sx, tr.x, tr.x + tr.w);
+        var ey = U.clamp(sy, tr.y, tr.y + tr.h);
+        var dx = ex - sx, dy = ey - sy;
+        var len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var ux = dx / len, uy = dy / len;
+        var ax = ex - ux * 10, ay = ey - uy * 10;
+
+        ctx.save();
+        ctx.setLineDash([9, 9]);
+        ctx.lineDashOffset = -st.t * 34;
+        ctx.strokeStyle = 'rgba(255,196,96,0.78)';
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(ax, ay + 18);
-        ctx.lineTo(ax - 11, ay);
-        ctx.lineTo(ax + 11, ay);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(255,200,120,' + (0.7 + pulse * 0.3) + ')';
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(ax, ay);
+        ctx.stroke();
+        ctx.restore();
+
+        // бегущая точка по линии
+        var dotT = (st.t * 0.6) % 1;
+        ctx.beginPath();
+        ctx.arc(sx + (ax - sx) * dotT, sy + (ay - sy) * dotT, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffe9a8';
         ctx.fill();
+
+        // наконечник стрелки
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(Math.atan2(uy, ux));
+        ctx.beginPath();
+        ctx.moveTo(14, 0);
+        ctx.lineTo(-2, -8);
+        ctx.lineTo(-2, 8);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255,200,120,0.95)';
+        ctx.fill();
+        ctx.restore();
       }
     }
 
