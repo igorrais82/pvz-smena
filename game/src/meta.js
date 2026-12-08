@@ -124,6 +124,7 @@
     m.login.last = today;
     m.login.streak = info.streak;
     M.award(info.reward.coins, info.reward.money);
+    M.notify('Подарок дня: +' + info.reward.coins + ' 🪙 и ' + info.reward.money + ' ₽', 'good');
     save();
     return { ok: true, reward: info.reward, streak: info.streak, grace: info.grace };
   };
@@ -193,6 +194,7 @@
       if (p < t.target) return { ok: false, msg: 'Задача ещё не выполнена.' };
       t.claimed = true;
       M.award(t.coins, t.money);
+      M.notify('Задача «' + t.title + '»: +' + t.coins + ' 🪙 и ' + t.money + ' ₽', 'good');
       save();
       return { ok: true, coins: t.coins, money: t.money };
     }
@@ -225,6 +227,7 @@
     if (!w.done) return { ok: false, msg: 'Контракт ещё не выполнен.' };
     M.ensure().week.claimed = true;
     M.award(w.coins, w.money);
+    M.notify('Недельный контракт: +' + w.coins + ' 🪙 и ' + w.money + ' ₽', 'good');
     save();
     return { ok: true, coins: w.coins, money: w.money };
   };
@@ -251,6 +254,7 @@
       if (a.done && !a.claimed) {
         m.achievements[a.id] = { day: dateKey(), at: Date.now() };
         M.award(a.coins, 0);
+        M.notify('Достижение: ' + a.title + ' · +' + a.coins + ' 🪙', 'good');
         newly.push(a);
       }
     });
@@ -258,6 +262,7 @@
     if (col.met >= col.total && col.total > 0 && !m.collectionReward) {
       m.collectionReward = true;
       M.award(10, 2000);
+      M.notify('Коллекция собрана: +10 🪙 и 2 000 ₽', 'good');
       newly.push({ id: 'collection', title: 'Коллекция собрана', coins: 10, money: 2000 });
     }
     if (newly.length) save();
@@ -338,6 +343,39 @@
       record: m.records.bestShiftMoney || 0,
       next: M.nextGoal(null)
     };
+  };
+
+  M.toasts = [];
+  M.notify = function (text, kind) {
+    M.toasts.push({ text: text, kind: kind || 'info', until: Date.now() + 4200 });
+    if (M.toasts.length > 3) M.toasts.shift();
+  };
+  M.drawToasts = function (ctx) {
+    if (!M.toasts || !M.toasts.length) return;
+    var now = Date.now();
+    M.toasts = M.toasts.filter(function (x) { return x.until > now; });
+    if (!M.toasts.length) return;
+    var compact = !!art.compact;
+    var shift = !!(PVZ.game && PVZ.game.scene && PVZ.game.scene.isShift);
+    var baseY = shift ? (compact ? 120 : 112) : 18;
+    M.toasts.slice(0, 3).forEach(function (toast, i) {
+      var left = toast.until - now;
+      var a = Math.min(1, left / 450);
+      var size = compact ? 15 : 13;
+      var tw = Math.min(compact ? 980 : 820, art.txtW(ctx, toast.text, size, 700) + 54);
+      var x = (1280 - tw) / 2;
+      var y = baseY + i * 38;
+      ctx.save();
+      ctx.globalAlpha = a;
+      art.fillRR(ctx, x, y, tw, 32, 16, 'rgba(22,16,12,0.90)');
+      art.strokeRR(ctx, x, y, tw, 32, 16, toast.kind === 'good' ? 'rgba(143,224,168,0.55)' : 'rgba(255,210,140,0.42)', 1.2);
+      ctx.beginPath();
+      ctx.arc(x + 16, y + 16, 4, 0, Math.PI * 2);
+      ctx.fillStyle = toast.kind === 'good' ? '#8fe0a8' : '#ffd479';
+      ctx.fill();
+      art.txt(ctx, toast.text, x + 28, y + 21, size, '#fff3e2', 700);
+      ctx.restore();
+    });
   };
 
   M.tip = function (id, text) {
@@ -544,6 +582,7 @@
       else drawRecords(ctx, p, cy);
 
       art.txt(ctx, 'Esc — назад', p.x + 32, p.y + p.h - 14, compact ? 12 : 10, 'rgba(70,82,92,0.5)', 600);
+      PVZ.meta.drawToasts(ctx);
     };
 
     scene.onTap = function (x, y) {

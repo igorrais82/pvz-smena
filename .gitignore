@@ -18,6 +18,9 @@ dist/*.zip
 dist/*.apk
 dist/*.html
 
+# кадры и черновики видеорендера
+/build/
+
 # Android
 android/.gradle/
 android/build/

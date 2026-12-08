@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ПВЗ: Смена — серия 1</title>
+<style>
+  :root{--bg:#120c09;--panel:#1d1510;--line:rgba(244,234,216,.14);--ink:#f4ead8;
+    --dim:rgba(244,234,216,.55);--accent:#f2994a;--green:#7fc48a}
+  *{box-sizing:border-box}
+  body{margin:0;padding:44px 40px 80px;background:
+    radial-gradient(1100px 560px at 50% -10%,rgba(242,153,74,.10),transparent 60%),var(--bg);
+    color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif}
+  .wrap{max-width:1120px;margin:0 auto}
+  .kicker{font:700 13px/1 Consolas,monospace;letter-spacing:.22em;color:var(--accent);text-transform:uppercase}
+  h1{font-size:42px;line-height:1.06;margin:14px 0 6px;font-weight:900}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--dim);font-size:17px;margin-bottom:26px}
+  .row{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:28px;align-items:start}
+  video{width:100%;border-radius:16px;background:#000;border:1px solid var(--line)}
+  .meta{font-size:15px;line-height:1.65;color:var(--dim)}
+  .meta b{color:var(--ink)}
+  .meta ul{margin:10px 0 0;padding-left:18px}
+  .pill{display:inline-block;margin:0 8px 8px 0;padding:5px 10px;border:1px solid var(--line);
+    border-radius:999px;font:600 11px/1 Consolas,monospace;color:var(--dim)}
+  .pill.on{border-color:rgba(127,196,138,.5);color:var(--green)}
+  h2{font:700 13px/1 Consolas,monospace;letter-spacing:.2em;color:var(--dim);text-transform:uppercase;margin:38px 0 14px}
+  .covers{display:flex;gap:14px;flex-wrap:wrap}
+  .covers img{height:360px;border-radius:12px;border:1px solid var(--line)}
+  .wide{width:100%;max-width:760px;border-radius:12px;border:1px solid var(--line);margin-top:14px}
+  .copy{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;
+    font:500 14px/1.6 Consolas,monospace;color:var(--dim);white-space:pre-wrap}
+  .foot{margin-top:40px;font:600 12px/1.7 Consolas,monospace;color:rgba(244,234,216,.35)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">ПВЗ · Смена · серия 1</div>
+  <h1>«Если свет уже горит» <span>— готово</span></h1>
+  <div class="sub">Вертикальный инструктаж по миру игры. Полноэкранный кадр, родная графика, нейроголос, музыка и звук.</div>
+  <div style="margin-bottom:26px">
+    <span class="pill on">1080×1920</span>
+    <span class="pill on">24 fps</span>
+    <span class="pill on">2:25</span>
+    <span class="pill on">85 кадров</span>
+    <span class="pill on">SRT</span>
+  </div>
+
+  <div class="row">
+    <video src="pvz-smena-episode-01.mp4" controls playsinline poster="cover-vertical-hall.jpg"></video>
+    <div class="meta">
+      <b>Смена 1 из 10.</b> Бывший сотрудник ПВЗ записывает памятку для следующего: свет, терминал,
+      ячейки, код, Витя, звуки из посылок и вечерний долг. Последнее правило сообщает зрителю,
+      что он уже принял смену.
+      <ul>
+        <li>Кадр меняется каждые 1,5–2,5 секунды.</li>
+        <li>Внутри плана — наезд камеры, тряска и глитчи на склейках.</li>
+        <li>Финальный кадр зацикливается на первый.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Обложки</h2>
+  <div class="covers">
+    <img src="cover-vertical-hall.jpg" alt="Не входи">
+    <img src="cover-vertical-grom.jpg" alt="Витя">
+    <img src="cover-vertical-cat.jpg" alt="Кот">
+  </div>
+  <img class="wide" src="cover-wide.jpg" alt="Горизонтальная обложка">
+
+  <h2>Тексты для публикации</h2>
+  <div class="copy">YouTube:
+ПРАВИЛА РАБОТЫ В ПВЗ, КОТОРЫЕ НЕ НАПИСАЛИ В ДОГОВОРЕ | Смена 1
+
+TikTok / Reels / VK Клипы:
+Смена 1. Если свет уже горит — не входи.
+#пвз #пунктвыдачи #правила #мистика #игра #rustore</div>
+
+  <div class="foot">store/video · сценарий: store/scripts/episode-01.md · сборка: tools/video</div>
+</div>
+</body>
+</html>

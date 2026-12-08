@@ -8106,6 +8106,7 @@
         hint: currentHint()
       });
       if (!st.dlg && PVZ.meta && PVZ.meta.drawTip) PVZ.meta.drawTip(ctx);
+      if (!st.dlg && PVZ.meta && PVZ.meta.drawToasts) PVZ.meta.drawToasts(ctx);
 
       // сообщение
       if (st.msg && !st.dlg) {
@@ -8964,6 +8965,7 @@
           fg: b.primary ? '#2a1a10' : '#f7ead8'
         });
       });
+      if (PVZ.meta && PVZ.meta.drawToasts) PVZ.meta.drawToasts(ctx);
     };
     scene.onTap = function (x, y) {
       for (var i = 0; i < btns.length; i++) {
@@ -10185,8 +10187,14 @@
       }
       btns.push({ id: 'help', rect: { x: 440, y: y, w: 196, h: 42 }, label: 'Как играть' });
       btns.push({ id: 'sound', rect: { x: 644, y: y, w: 196, h: 42 }, label: (data && data.settings.sound ? 'Звук: вкл' : 'Звук: выкл') });
-      // «Сегодня» — постоянная точка входа в награды и рекорды
-      btns.push({ id: 'meta', rect: { x: 900, y: 520, w: 300, h: 38 }, label: 'Награды и рекорды' });
+      // «Сегодня» — постоянная точка входа в награды и рекорды.
+      // Если подарок или задача уже готовы, кнопка сразу забирает награду.
+      var menuMeta = (PVZ.meta && PVZ.meta.menuSummary) ? PVZ.meta.menuSummary() : null;
+      var metaId = 'meta';
+      var metaLabel = 'Награды и рекорды';
+      if (menuMeta && !menuMeta.login.claimed) { metaId = 'claimDailyMenu'; metaLabel = 'Забрать подарок дня'; }
+      else if (menuMeta && menuMeta.tasksReady) { metaId = 'claimTaskMenu'; metaLabel = 'Забрать награду'; }
+      btns.push({ id: metaId, rect: { x: 900, y: 520, w: 300, h: 38 }, label: metaLabel });
       // режим всегда под рукой: спокойный выбран по умолчанию для новых игроков
       btns.push({
         id: 'diff', rect: { x: 16, y: 16, w: 252, h: 40 },
@@ -10195,6 +10203,7 @@
     }
 
     scene.enter = function () {
+      if (PVZ.meta) PVZ.meta.checkAchievements();
       layout();
       PVZ.audio.resume();
     };
@@ -10269,6 +10278,7 @@
         }
       }
 
+      if (PVZ.meta && PVZ.meta.drawToasts) PVZ.meta.drawToasts(ctx);
       if (!showHelp) {
         // карточка «сегодня доступно» — мягкий повод вернуться завтра
         var ms = (PVZ.meta && PVZ.meta.menuSummary) ? PVZ.meta.menuSummary() : null;
@@ -10372,6 +10382,14 @@
             PVZ.game.goto(PVZ.scenes.shop({ from: 'menu' }));
           } else if (id === 'collection') {
             PVZ.game.goto(PVZ.scenes.collection({ from: 'menu' }));
+          } else if (id === 'claimDailyMenu') {
+            var dr = PVZ.meta.claimDaily();
+            if (dr.ok) PVZ.audio.coin();
+            layout();
+          } else if (id === 'claimTaskMenu') {
+            var readyTask = PVZ.meta.taskList().find(function (t) { return t.done && !t.claimed; });
+            if (readyTask) { PVZ.meta.claimTask(readyTask.id); PVZ.audio.coin(); }
+            layout();
           } else if (id === 'meta') {
             PVZ.game.goto(PVZ.scenes.meta({ from: 'menu' }));
           } else if (id === 'results') {

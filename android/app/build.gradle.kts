@@ -12,8 +12,8 @@ android {
         applicationId = "ru.igorrais82.pvz"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20300
-        versionName = "2.3.0"
+        versionCode = 20301
+        versionName = "2.3.1"
     }
 
     /* Два флавора:

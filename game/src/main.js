@@ -56,7 +56,7 @@
     var compact = !!(G.mobile && isTouch()) || w < 1000 || h < 540;
     var v;
     if (forced > 0) v = forced;
-    else if (compact) v = w < 760 ? 1.32 : 1.22;
+    else if (compact) v = w < 760 ? 1.38 : 1.3;
     else v = w < 1150 ? 1.06 : 1;
     if (PVZ.art && PVZ.art.setCompact) PVZ.art.setCompact(compact);
     if (PVZ.art && PVZ.art.setTextScale) PVZ.art.setTextScale(v);
