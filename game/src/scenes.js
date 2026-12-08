@@ -1256,6 +1256,7 @@
     st.tut = (tutDay === 1 && PVZ.state.data && !PVZ.state.data.tutorialSeen)
       ? {
         idx: 0, on: true, flash: 0, firstSpawned: false,
+        pendingEvening: false,
         quick: quickFirstDay,
         steps: quickFirstDay ? TUT_STEPS_QUICK : TUT_STEPS
       }
@@ -1265,9 +1266,16 @@
       return (st.tut && st.tut.steps && st.tut.steps.length) ? st.tut.steps : TUT_STEPS;
     }
 
+    function tutEveningIndex() {
+      var steps = tutSteps();
+      for (var i = 0; i < steps.length; i++) if (steps[i].id === 'evening') return i;
+      return -1;
+    }
+
     function tutFinish() {
       if (!st.tut) return;
       st.tut.on = false;
+      st.tut.pendingEvening = false;
       if (PVZ.state.data) {
         PVZ.state.data.tutorialSeen = true;
         PVZ.state.save();
@@ -1282,6 +1290,15 @@
       st.tut.idx = 0;
       for (var tsi = 0; tsi < steps.length; tsi++) {
         if (steps[tsi].check()) st.tut.idx = tsi + 1; else break;
+      }
+      // последнее правило «закрыть смену» нельзя показывать днём
+      var ev = tutEveningIndex();
+      if (ev >= 0 && st.tut.idx === ev && st.phase !== 'evening') {
+        st.tut.pendingEvening = true;
+        st.tut.on = false;
+      } else if (ev >= 0 && st.tut.idx === ev && st.phase === 'evening') {
+        st.tut.pendingEvening = false;
+        st.tut.on = true;
       }
     }
 
@@ -1298,6 +1315,14 @@
           var nx = steps[st.tut.idx];
           var ntx = tutValue(nx, 'title', typeof nx.text === 'function' ? nx.text() : nx.text);
           msg('Обучение · шаг ' + (st.tut.idx + 1) + '/' + steps.length + ': ' + ntx, 'info');
+        }
+        // «Закрыть смену» — только вечером. Днём прячем правило и
+        // не держим обучение поверх игры.
+        if (st.tut.idx < steps.length && steps[st.tut.idx].id === 'evening' && st.phase !== 'evening') {
+          st.tut.pendingEvening = true;
+          st.tut.on = false;
+          msg('Последний шаг обучения — вечером, когда придёт время закрывать смену.', 'info');
+          return;
         }
       }
       if (st.tut.idx >= steps.length) tutFinish();
@@ -1349,6 +1374,7 @@
       var steps = tutSteps();
       var step = steps[st.tut.idx];
       if (!step) return;
+      if (step.id === 'evening' && st.phase !== 'evening') return;
       var p = tutPanel(step);
       var compact = !!art.compact;
       var stepNo = st.tut.idx + 1;
@@ -2283,6 +2309,12 @@
         if (warn && st.day > 1) msg(warn, 'info');
       } else if (phase === 'evening') {
         st.clock = Math.max(st.clock, EVENING_START);
+        if (st.tut && st.tut.pendingEvening) {
+          st.tut.pendingEvening = false;
+          st.tut.on = true;
+          st.tut.idx = Math.max(0, tutEveningIndex());
+          st.tut.flash = 1.4;
+        }
         if (PVZ.state.endless() && PVZ.meta) {
           PVZ.meta.tip('rent', 'Бесконечный режим: вечером списывается аренда. Три неоплаты подряд — выселение, но прогресс и рекорды останутся.');
         }

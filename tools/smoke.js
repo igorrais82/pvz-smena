@@ -1476,6 +1476,28 @@ PVZ.input.down = false;
   check('обучение: у каждого шага есть заголовок, действие и цель',
     !!(qst.tut && qst.tut.steps.every((ts) => ts.title && ts.action && ts.target && ts.where)),
     qst.tut ? qst.tut.steps.map((ts) => ts.id + ':' + (ts.title ? 't' : '-') + (ts.action ? 'a' : '-') + (ts.target ? 'g' : '-')).join(' ') : 'no tut');
+
+  // Последнее правило «закрыть смену» не должно висеть днём.
+  PVZ.state.newGame();
+  PVZ.state.data.settings.quickStart = false;
+  PVZ.state.data.tutorialSeen = false;
+  const fullTut = PVZ.scenes.shift({ day: 1, phase: 'day' });
+  PVZ.game.trans = null;
+  PVZ.game.setScene(fullTut);
+  const ftst = fullTut.debug.st;
+  const giveIdx = ftst.tut.steps.findIndex((ts) => ts.id === 'give');
+  ftst.tut.idx = giveIdx;
+  ftst.stats.served = 1;
+  step(fullTut, 1);
+  check('вечернее правило обучения не показывается днём',
+    ftst.tut.pendingEvening === true && ftst.tut.on === false,
+    JSON.stringify({ idx: ftst.tut.idx, on: ftst.tut.on, pending: ftst.tut.pendingEvening }));
+  fullTut.debug.startPhase('evening', true);
+  check('вечернее правило обучения появляется вечером',
+    ftst.tut.on === true && ftst.tut.steps[ftst.tut.idx].id === 'evening',
+    JSON.stringify({ idx: ftst.tut.idx, on: ftst.tut.on }));
+  PVZ.game.trans = null;
+  PVZ.game.setScene(quickScene);
   step(quickScene, 300);
   check('быстрый старт: первый покупатель уже пришёл', !!(qst.customer || qst.queue.length), 'queue=' + qst.queue.length);
 
