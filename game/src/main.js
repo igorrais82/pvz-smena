@@ -43,7 +43,31 @@
     G.ctx.imageSmoothingEnabled = true;
     // на телефоне/планшете текст крупнее, иначе 11 px логических нечитаемы
     applyTextScale();
+    // запас справа под DOM-кнопки звука и полного экрана: 42×2 + отступы,
+    // пересчитанные в логические пиксели канваса
+    try {
+      var cw = canvas.getBoundingClientRect().width || 1280;
+      var k = 1280 / Math.max(1, cw);
+      if (PVZ.art) PVZ.art.safeRight = Math.min(320, Math.round(112 * k));
+    } catch (e) { /* раскладка ещё не готова — останется значение по умолчанию */ }
+    placeOverlayButtons();
   }
+
+  /* Кнопки звука и полного экрана живут в DOM, а не на канвасе. На широких
+     окнах они уезжали в чёрные поля мимо игры, а в ровном 16:9 налезали на
+     правую карточку HUD. Прибиваем их к правому верхнему углу самой игры. */
+  function placeOverlayButtons() {
+    var tr = document.getElementById('topright');
+    if (!tr || !G.canvas) return;
+    var r = G.canvas.getBoundingClientRect();
+    if (!r || !r.width) return;
+    var vw = document.documentElement.clientWidth || window.innerWidth || 1280;
+    var right = Math.max(0, Math.round(vw - r.right));
+    var top = Math.max(0, Math.round(r.top));
+    tr.style.right = 'calc(' + (right + 10) + 'px + env(safe-area-inset-right, 0px))';
+    tr.style.top = 'calc(' + (top + 10) + 'px + env(safe-area-inset-top, 0px))';
+  }
+  PVZ.placeOverlayButtons = placeOverlayButtons;
 
   /* Крупный текст: авто по размеру экрана, но игрок может переопределить через ?ui= */
   function applyTextScale() {
@@ -259,6 +283,10 @@
     addManifest();
     window.addEventListener('resize', setupResolution);
     window.addEventListener('orientationchange', function () { setTimeout(setupResolution, 250); });
+    // канвас получает окончательный размер после первой раскладки — ещё раз
+    // выравниваем кнопки на следующем кадре и после полной загрузки
+    requestAnimationFrame(placeOverlayButtons);
+    window.addEventListener('load', placeOverlayButtons);
 
     PVZ.input.init(canvas);
 

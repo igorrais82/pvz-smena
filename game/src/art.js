@@ -272,6 +272,8 @@
      Включается по реальному CSS-размеру окна, а не по logical 1280×720. */
   art.compact = false;
   art.setCompact = function (v) { art.compact = !!v; };
+  /* сколько логических пикселей справа занимают кнопки звука и полного экрана */
+  art.safeRight = 120;
 
   function txt(ctx, s, x, y, size, color, weight, align, baseline) {
     ctx.font = (weight || 600) + ' ' + (size * art.textScale).toFixed(2) + 'px ' + FONT;
@@ -454,20 +456,41 @@
     opts = opts || {};
     var size = opts.size || 22;
     var maxW = opts.maxW || 380;
-    var words = String(text).split(' ');
-    var lines = [], cur = '';
-    for (var i = 0; i < words.length; i++) {
-      var test = cur ? cur + ' ' + words[i] : words[i];
-      if (txtW(ctx, test, size, 600) > maxW - 32 && cur) { lines.push(cur); cur = words[i]; }
-      else cur = test;
-    }
-    if (cur) lines.push(cur);
     var lh = size * 1.32;
-    var w = 0;
-    lines.forEach(function (l) { w = Math.max(w, txtW(ctx, l, size, 600)); });
-    w = Math.min(maxW, w + 34);
-    var h = lines.length * lh + 24;
-    var x = cx - w / 2, y = cy - h - 18;
+
+    function wrapAt(width) {
+      var words = String(text).split(' ');
+      var lines = [], cur = '';
+      for (var i = 0; i < words.length; i++) {
+        var test = cur ? cur + ' ' + words[i] : words[i];
+        if (txtW(ctx, test, size, 600) > width - 32 && cur) { lines.push(cur); cur = words[i]; }
+        else cur = test;
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    }
+    function layoutAt(width) {
+      var lines = wrapAt(width);
+      var w = 0;
+      lines.forEach(function (l) { w = Math.max(w, txtW(ctx, l, size, 600)); });
+      w = Math.min(width, w + 34);
+      var h = lines.length * lh + 24;
+      return { lines: lines, w: w, h: h, y: cy - h - 18 };
+    }
+
+    var box = layoutAt(maxW);
+    // Длинная реплика не должна уезжать под верхний HUD: сначала пробуем
+    // чуть шире, затем прижимаем к безопасной верхней границе.
+    if (opts.minTop != null && box.y < opts.minTop) {
+      var wide = Math.min(opts.maxWide || maxW, 720);
+      if (wide > maxW) box = layoutAt(wide);
+      box.y = Math.max(opts.minTop, cy - box.h - 18);
+    }
+    var x = U.clamp(cx - box.w / 2, 12, 1268 - box.w);
+    var y = box.y;
+    var w = box.w, h = box.h;
+    var tailX = U.clamp(cx, x + 18, x + w - 18);
+
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.28)';
     ctx.shadowBlur = 16;
@@ -475,13 +498,13 @@
     fillRR(ctx, x, y, w, h, 14, opts.bg || '#fffaf0');
     ctx.restore();
     ctx.beginPath();
-    ctx.moveTo(cx - 9, y + h - 1);
-    ctx.lineTo(cx + 3, y + h + 14);
-    ctx.lineTo(cx + 11, y + h - 1);
+    ctx.moveTo(tailX - 9, y + h - 1);
+    ctx.lineTo(tailX + 3, y + h + 14);
+    ctx.lineTo(tailX + 11, y + h - 1);
     ctx.closePath();
     ctx.fillStyle = opts.bg || '#fffaf0';
     ctx.fill();
-    lines.forEach(function (l, idx) {
+    box.lines.forEach(function (l, idx) {
       txt(ctx, l, x + w / 2, y + 18 + idx * lh + size * 0.8, size, opts.color || P.ink, 600, 'center');
     });
     return { x: x, y: y, w: w, h: h };
@@ -3095,7 +3118,12 @@
         (p.bubbleAlpha == null || p.bubbleAlpha > 0.02)) {
         ctx.save();
         ctx.globalAlpha = (p.bubbleAlpha == null ? 1 : Math.min(1, p.bubbleAlpha)) * (p.alpha == null ? 1 : p.alpha);
-        bubble(ctx, p.person.bubble, Math.max(210, Math.min(1070, p.x)), headTopY - pm.headR * 0.1 + 10, { size: p.small ? 16 : 21, maxW: p.small ? 300 : 430 });
+        bubble(ctx, p.person.bubble, Math.max(210, Math.min(1070, p.x)), headTopY - pm.headR * 0.1 + 10, {
+          size: p.small ? 16 : 21,
+          maxW: p.small ? 300 : 430,
+          maxWide: p.small ? 440 : (art.compact ? 720 : 620),
+          minTop: art.compact ? 108 : 110
+        });
         ctx.restore();
       }
       if (p.leaving) {
@@ -4383,29 +4411,31 @@
     ctx.fillRect(nameX + 8, nameY + 5, nameW - 16, 3);
     var nameFit = fitTxt(ctx, brand, nameW - 28, 21, 900, 12);
     txt(ctx, nameFit.text, d.x + d.w / 2, nameY + 29, nameFit.size, readableOn(brandColor), 900, 'center');
-    // табличка режима работы — на вывеске справа от двери
+    // табличка режима работы — слева от двери: справа её перекрывает
+    // вечерняя панель «Задачи смены»
+    var sx = d.x - 268;
     ctx.save();
     ctx.shadowColor = 'rgba(60,40,25,0.25)';
     ctx.shadowBlur = 16;
     ctx.shadowOffsetY = 6;
-    fillRR(ctx, d.x + d.w + 18, d.y + 6, 250, 96, 10, '#fff8ea');
+    fillRR(ctx, sx, d.y + 6, 250, 96, 10, '#fff8ea');
     ctx.restore();
-    strokeRR(ctx, d.x + d.w + 18, d.y + 6, 250, 96, 10, '#e0c9a4', 2);
+    strokeRR(ctx, sx, d.y + 6, 250, 96, 10, '#e0c9a4', 2);
     ctx.beginPath();
-    ctx.arc(d.x + d.w + 60, d.y + 44, 20, 0, Math.PI * 2);
+    ctx.arc(sx + 42, d.y + 44, 20, 0, Math.PI * 2);
     ctx.fillStyle = brandColor;
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,248,232,0.85)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(d.x + d.w + 60, d.y + 44);
-    ctx.lineTo(d.x + d.w + 60, d.y + 32);
-    ctx.moveTo(d.x + d.w + 60, d.y + 44);
-    ctx.lineTo(d.x + d.w + 70, d.y + 49);
+    ctx.moveTo(sx + 42, d.y + 44);
+    ctx.lineTo(sx + 42, d.y + 32);
+    ctx.moveTo(sx + 42, d.y + 44);
+    ctx.lineTo(sx + 52, d.y + 49);
     ctx.stroke();
-    txt(ctx, 'РЕЖИМ РАБОТЫ', d.x + d.w + 92, d.y + 38, 17, P.ink, 800);
-    txt(ctx, 'ежедневно 09:00 — 21:00', d.x + d.w + 92, d.y + 60, 12, P.inkSoft, 600);
-    txt(ctx, 'выдача заказов · возвраты', d.x + d.w + 92, d.y + 82, 10, 'rgba(90,70,55,0.65)', 600);
+    txt(ctx, 'РЕЖИМ РАБОТЫ', sx + 74, d.y + 38, 17, P.ink, 800);
+    txt(ctx, 'ежедневно 09:00 — 21:00', sx + 74, d.y + 60, 12, P.inkSoft, 600);
+    txt(ctx, 'выдача заказов · возвраты', sx + 74, d.y + 82, 10, 'rgba(90,70,55,0.65)', 600);
     // состояние двери
     if (!env.doorOpen) {
       ctx.save();
@@ -6318,71 +6348,73 @@
     var warn = '#b5652a';
     var bad = '#b8564a';
     var barBg = 'rgba(90,80,60,0.18)';
+    // правый край HUD: там висят кнопки звука и полного экрана (DOM поверх
+    // канваса). Запас в логических пикселях считает main.js по размеру канваса.
+    var rightEdge = 1280 - (art.safeRight || 120);
 
-    hudNote(ctx, 16, 12, 1248, 88, { r: 18, danger: lowRating, torn: true });
+    // Правый край плашки — rightEdge: дальше живут кнопки звука и полного
+    // экрана. Раньше они срезали «СЕРИЮ» и код заказа.
+    hudNote(ctx, 16, 12, rightEdge - 16, 88, { r: 18, danger: lowRating, torn: true });
 
     // день и место
     txt(ctx, 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : ''), 36, 52, 26, ink, 800);
-    if (o.endless) txt(ctx, '∞', 292, 52, 24, money, 800, 'right');
-    var subm = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, 250, 17, 700, 13);
+    if (o.endless) txt(ctx, '∞', 276, 52, 24, money, 800, 'right');
+    var subm = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, 240, 17, 700, 13);
     txt(ctx, subm.text, 36, 78, subm.size, sub, 700);
 
     ctx.fillStyle = 'rgba(90,80,60,0.18)';
-    [306, 462, 646, 812, 1128].forEach(function (x) { ctx.fillRect(x, 26, 1, 60); });
-
-    // выручка
-    txt(ctx, 'ВЫРУЧКА', 322, 38, 16, sub, 800);
-    txt(ctx, U.fmtMoney(o.revenue || 0), 322, 72, 25, money, 800);
+    [300, 500, 740].forEach(function (x) { ctx.fillRect(x, 26, 1, 60); });
 
     // рейтинг
-    txt(ctx, 'РЕЙТИНГ', 478, 38, 16, lowRating ? bad : sub, 800);
-    stars(ctx, 486, 62, o.rating, 11, 'rgba(90,80,60,0.22)');
-    txt(ctx, o.rating.toFixed(2), 570, 70, 21, lowRating ? bad : ink, 800);
+    txt(ctx, 'РЕЙТИНГ', 320, 38, 16, lowRating ? bad : sub, 800);
+    stars(ctx, 328, 62, o.rating, 11, 'rgba(90,80,60,0.22)');
+    txt(ctx, o.rating.toFixed(2), 402, 70, 21, lowRating ? bad : ink, 800);
     if (lowRating) {
       var pulse = 0.55 + 0.45 * Math.sin((o.t || 0) * 5);
       ctx.save();
       ctx.globalAlpha = pulse;
-      txt(ctx, 'риск', 632, 70, 15, bad, 800, 'right');
+      txt(ctx, 'риск', 490, 70, 14, bad, 800, 'right');
       ctx.restore();
     }
 
-    // план
+    // план, выручка и серия — в одной ячейке, чтобы покупателю осталось место
     if (o.plan) {
       var pct = Math.min(1, o.plan.done / Math.max(1, o.plan.plan));
-      txt(ctx, 'ПЛАН', 662, 38, 16, sub, 800);
-      txt(ctx, o.plan.done + ' / ' + o.plan.plan, 662, 70, 24, pct >= 1 ? good : ink, 800);
-      bar(ctx, 662, 78, 130, 8, pct, pct >= 1 ? '#5a8a52' : '#c07832', barBg);
+      txt(ctx, 'ПЛАН', 520, 38, 16, sub, 800);
+      txt(ctx, o.plan.done + ' / ' + o.plan.plan, 520, 70, 24, pct >= 1 ? good : ink, 800);
+      bar(ctx, 520, 78, 190, 8, pct, pct >= 1 ? '#5a8a52' : '#c07832', barBg);
+      txt(ctx, U.fmtMoney(o.revenue || 0), 720, 70, 18, money, 800, 'right');
+      if (o.streak) {
+        txt(ctx, '×' + o.streak, 720, 38, 15, o.streak >= 5 ? money : sub, 800, 'right');
+      }
+    } else {
+      txt(ctx, 'ВЫРУЧКА', 520, 38, 16, sub, 800);
+      txt(ctx, U.fmtMoney(o.revenue || 0), 520, 70, 24, money, 800);
     }
 
     // покупатель занимает место события дня: отдельная карточка больше
     // не висит над дверью склада
     if (o.customer && !o.dialog) {
       var cc = o.customer;
-      txt(ctx, 'У СТОЙКИ', 828, 35, 14, sub, 800);
-      var nm = fitTxt(ctx, cc.name || 'Покупатель', 164, 21, 700, 15);
-      txt(ctx, nm.text, 828, 67, nm.size, ink, 700);
+      txt(ctx, 'У СТОЙКИ', 760, 35, 14, sub, 800);
+      var nm = fitTxt(ctx, cc.name || 'Покупатель', Math.max(110, rightEdge - 776 - 130), 21, 700, 15);
+      txt(ctx, nm.text, 760, 64, nm.size, ink, 700);
       var kindName = { return: 'возврат', question: 'вопрос', resolve: 'претензия', 'fitting-back': 'из примерочной', late: 'опоздавший', courier: 'курьер', guest: 'гость', shady: 'странный тип' }[cc.kind] || '';
       var info = cc.code ? (cc.masked ? 'код ••••' : 'код ' + cc.code) : (kindName || '');
       if (info) {
-        var inf = fitTxt(ctx, info, 118, 18, 800, 13);
-        txt(ctx, inf.text, 1112, 67, inf.size, cc.code ? money : sub, 800, 'right');
+        var inf = fitTxt(ctx, info, 122, 18, 800, 13);
+        txt(ctx, inf.text, rightEdge - 16, 64, inf.size, cc.code ? money : sub, 800, 'right');
       }
       var pc = cc.patience > 0.6 ? good : cc.patience > 0.3 ? '#b58a2a' : bad;
-      bar(ctx, 828, 80, 284, 8, cc.patience, pc, barBg);
-      txt(ctx, 'ТЕРПЕНИЕ', 828, 97, 10.5, sub, 800);
+      txt(ctx, 'ТЕРПЕНИЕ', 760, 81, 10, sub, 800);
+      bar(ctx, 838, 73, Math.max(100, rightEdge - 838 - 16), 7, cc.patience, pc, barBg);
     } else if (o.rush) {
-      txt(ctx, 'ЧАС ПИК · ' + Math.ceil(Math.max(0, o.rush.left)) + ' с', 828, 48, 19, warn, 900);
-      bar(ctx, 828, 62, 280, 12, Math.max(0, o.rush.left / Math.max(1, o.rush.total)), '#c07832', barBg);
-      txt(ctx, 'чаевые +40%', 828, 90, 13, 'rgba(122,59,46,0.75)', 700);
+      txt(ctx, 'ЧАС ПИК · ' + Math.ceil(Math.max(0, o.rush.left)) + ' с', 760, 48, 19, warn, 900);
+      bar(ctx, 760, 62, Math.max(120, rightEdge - 776), 12, Math.max(0, o.rush.left / Math.max(1, o.rush.total)), '#c07832', barBg);
+      txt(ctx, 'чаевые +40%', 760, 90, 13, 'rgba(122,59,46,0.75)', 700);
     } else if (o.dayMod) {
-      var ev = fitTxt(ctx, (o.dayMod.icon || '☀') + ' ' + String(o.dayMod.label || '').toUpperCase(), 280, 21, 900, 14);
-      txt(ctx, ev.text, 828, 52, ev.size, '#7a3b2e', 900);
-    }
-
-    // серия
-    if (o.streak) {
-      txt(ctx, 'СЕРИЯ', 1244, 38, 16, sub, 800, 'right');
-      txt(ctx, '×' + o.streak, 1244, 70, 24, o.streak >= 5 ? money : ink, 800, 'right');
+      var ev = fitTxt(ctx, (o.dayMod.icon || '☀') + ' ' + String(o.dayMod.label || '').toUpperCase(), Math.max(140, rightEdge - 776), 21, 900, 14);
+      txt(ctx, ev.text, 760, 52, ev.size, '#7a3b2e', 900);
     }
 
     // карточка покупателя переехала в верхнюю строку HUD:
@@ -6429,9 +6461,9 @@
         o.held.unpacked ? good : o.held.scanned ? money : warn, 600);
     }
 
-    // подсказка
+    // подсказка (не заезжает под кнопку «Песочница» в правом нижнем углу)
     if (o.hint && !o.dialog) {
-      var hx = 40, hw = 1200;
+      var hx = 40, hw = 1060;
       hudNote(ctx, hx, 652, hw, 54, { r: 18, shadow: 6 });
       ctx.beginPath();
       ctx.arc(hx + 22, 673, 4, 0, Math.PI * 2);
@@ -6456,6 +6488,9 @@
     var warn = '#b5652a';
     var bad = '#b8564a';
     var barBg = 'rgba(90,80,60,0.18)';
+    // правый край HUD: там висят кнопки звука и полного экрана (DOM поверх
+    // канваса). Запас в логических пикселях считает main.js по размеру канваса.
+    var rightEdge = 1280 - (art.safeRight || 120);
 
     // день и фаза (часы переехали на рабочий стол и в ноутбук)
     hudNote(ctx, 20, 16, 236, 84, { r: 16, torn: true });
@@ -6496,27 +6531,32 @@
       else txt(ctx, '·', 494, 90, 10, 'rgba(47,58,69,0.4)', 800);
     }
 
-    // план дня
-    if (o.plan) {
-      var pw = 176;
+    // план дня и серия выдач — одна плашка: серия идёт бейджем в шапке.
+    // Раньше это были две отдельные карточки, и верхняя строка выглядела
+    // как приборная панель самолёта.
+    if (o.plan || (o.streak != null && o.streak > 0)) {
+      var pw = 210;
       hudNote(ctx, 580, 16, pw, 84, { r: 16 });
       txt(ctx, 'ПЛАН ДНЯ', 600, 40, 10, sub, 800);
-      var pct = Math.min(1, o.plan.done / Math.max(1, o.plan.plan));
-      txt(ctx, o.plan.done + ' / ' + o.plan.plan, 600, 67, 19, pct >= 1 ? good : ink, 800);
-      bar(ctx, 600, 78, pw - 40, 8, pct, pct >= 1 ? '#5a8a52' : '#c07832', barBg);
+      if (o.plan) {
+        var pct = Math.min(1, o.plan.done / Math.max(1, o.plan.plan));
+        txt(ctx, o.plan.done + ' / ' + o.plan.plan, 600, 67, 19, pct >= 1 ? good : ink, 800);
+        bar(ctx, 600, 78, pw - 40, 8, pct, pct >= 1 ? '#5a8a52' : '#c07832', barBg);
+      } else {
+        txt(ctx, '—', 600, 67, 19, sub, 700);
+      }
+      if (o.streak != null && o.streak > 0) {
+        var hot = o.streak >= 5;
+        txt(ctx, 'СЕРИЯ ×' + o.streak, 580 + pw - 20, 40, 10, hot ? money : '#8a6a3a', 800, 'right');
+      }
     }
 
-    // серия выдач: только число
-    if (o.streak != null && o.streak > 0) {
-      var hot = o.streak >= 5;
-      hudNote(ctx, 772, 16, 178, 84, { r: 16, danger: hot });
-      txt(ctx, 'СЕРИЯ', 790, 40, 10, sub, 800);
-      txt(ctx, '×' + o.streak, 790, 72, 28, hot ? money : ink, 800);
-    }
-
-    // верхнее окно: покупатель у стойки, событие дня или час пик
+    // верхнее окно: покупатель у стойки, событие дня или час пик.
+    // Правый край заканчивается до 1170: там висят кнопки звука и
+    // полного экрана, и раньше они налезали на карточку покупателя.
     if ((o.customer && !o.dialog) || o.dayMod || o.rush) {
-      var rx = 962, ry = 16, rw = 298, rh = 84;
+      var rx = 806, ry = 16, rh = 84;
+      var rw = Math.max(300, rightEdge - rx);
       var rushOn = !!o.rush;
       var lowPat = !!(o.customer && !o.dialog && o.customer.patience <= 0.3);
       hudNote(ctx, rx, ry, rw, rh, { r: 16, danger: rushOn || lowPat });
@@ -6524,15 +6564,15 @@
         var cc = o.customer;
         txt(ctx, 'У СТОЙКИ', rx + 18, ry + 30, 10, sub, 800);
         if (cc.moodLabel) {
-          var mood = fitTxt(ctx, (cc.moodIcon || '') + ' ' + cc.moodLabel, 130, 11, 700, 9);
+          var mood = fitTxt(ctx, (cc.moodIcon || '') + ' ' + cc.moodLabel, 150, 11, 700, 9);
           txt(ctx, mood.text, rx + rw - 18, ry + 30, mood.size, '#8a5a24', 700, 'right');
         }
-        var nm = fitTxt(ctx, cc.name || 'Покупатель', 150, 17, 700, 12);
+        var nm = fitTxt(ctx, cc.name || 'Покупатель', 200, 17, 700, 12);
         txt(ctx, nm.text, rx + 18, ry + 54, nm.size, ink, 700);
         var kindName = { return: 'возврат', question: 'вопрос', resolve: 'претензия', 'fitting-back': 'из примерочной', late: 'опоздавший', courier: 'курьер', guest: 'гость из другого мира', shady: 'странный тип' }[cc.kind] || '';
         var info = cc.code ? (cc.masked ? 'код ••••' : 'код ' + cc.code) : kindName;
         if (info) {
-          var inf = fitTxt(ctx, info, 104, 14, 800, 10);
+          var inf = fitTxt(ctx, info, 130, 14, 800, 10);
           txt(ctx, inf.text, rx + rw - 18, ry + 54, inf.size, cc.code ? money : sub, 800, 'right');
         }
         txt(ctx, 'ТЕРПЕНИЕ', rx + 18, ry + 74, 9, sub, 800);

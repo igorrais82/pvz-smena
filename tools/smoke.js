@@ -1730,6 +1730,18 @@ PVZ.input.down = false;
   metaScene.enter();
   step(metaScene, 2);
   check('экран наград и рекордов рисуется без ошибок', !!metaScene);
+
+  const longBubble = PVZ.art.bubble(ctxStub,
+    'Здравствуйте! Я пришёл за посылкой, но код почему-то не приходит в сообщениях. Можно я назову фамилию и номер заказа, а вы посмотрите в системе? Очень не хочется ехать через весь город ещё раз.',
+    640, 180, { size: 21, maxW: 430, maxWide: 620, minTop: 110 });
+  check('длинная реплика покупателя не уезжает под HUD',
+    longBubble.y >= 110 && longBubble.x >= 12 && longBubble.x + longBubble.w <= 1268,
+    JSON.stringify(longBubble));
+  const edgeBubble = PVZ.art.bubble(ctxStub, 'Очень длинная реплика у края экрана', 1255, 300,
+    { size: 21, maxW: 430, maxWide: 620, minTop: 110 });
+  check('реплика у края экрана не вылезает за canvas',
+    edgeBubble.x >= 12 && edgeBubble.x + edgeBubble.w <= 1268,
+    JSON.stringify(edgeBubble));
 }
 
 if (errors.length) {
