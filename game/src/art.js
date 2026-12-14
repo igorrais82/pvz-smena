@@ -6532,6 +6532,12 @@
       txt(ctx, o.held.code, 100, 634, 24, money, 800);
       txt(ctx, o.held.unpacked ? o.held.item : o.held.scanned ? 'вскройте коробку' : (o.held.onTable ? 'нужно сканировать' : 'положите на стол'), 100, 656, 15,
         o.held.unpacked ? good : o.held.scanned ? money : warn, 600);
+      if (!o.held.unpacked) {
+        var hb = art.heldReturnRect();
+        fillRR(ctx, hb.x, hb.y, hb.w, hb.h, 7, 'rgba(184,86,74,0.18)');
+        strokeRR(ctx, hb.x, hb.y, hb.w, hb.h, 7, 'rgba(184,86,74,0.55)', 1.2);
+        txt(ctx, 'ВЕРНУТЬ', hb.x + hb.w / 2, hb.y + hb.h / 2 + 5, 12, '#b8564a', 800, 'center');
+      }
     }
 
     // подсказка (не заезжает под кнопку «Песочница» в правом нижнем углу)
@@ -6549,6 +6555,16 @@
       });
     }
   }
+
+  art.heldPanelRect = function () {
+    return art.compact ? { x: 16, y: 580, w: 392, h: 84 } : { x: 20, y: 588, w: 280, h: 62 };
+  };
+  art.heldReturnRect = function () {
+    var r = art.heldPanelRect();
+    return art.compact
+      ? { x: r.x + r.w - 122, y: r.y + 12, w: 108, h: 28 }
+      : { x: r.x + r.w - 100, y: r.y + 10, w: 88, h: 24 };
+  };
 
   art.drawHUD = function (ctx, o) {
     if (art.compact) { drawHUDCompact(ctx, o); return; }
@@ -6697,6 +6713,12 @@
       txt(ctx, o.held.code, 94, 634, 17, money, 800);
       txt(ctx, o.held.unpacked ? o.held.item : o.held.scanned ? 'вскройте коробку' : (o.held.onTable ? 'нужно сканировать' : 'положите на стол'), 94, 648, 10,
         o.held.unpacked ? good : o.held.scanned ? money : warn, 600);
+      if (!o.held.unpacked) {
+        var hb = art.heldReturnRect();
+        fillRR(ctx, hb.x, hb.y, hb.w, hb.h, 6, 'rgba(184,86,74,0.18)');
+        strokeRR(ctx, hb.x, hb.y, hb.w, hb.h, 6, 'rgba(184,86,74,0.55)', 1.2);
+        txt(ctx, 'ВЕРНУТЬ', hb.x + hb.w / 2, hb.y + hb.h / 2 + 4, 10, '#b8564a', 800, 'center');
+      }
     }
 
     // подсказка

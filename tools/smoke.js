@@ -1654,6 +1654,33 @@ PVZ.input.down = false;
   PVZ.art.setCompact(prevCompact);
 }
 
+// --- ошибочно взятую посылку можно вернуть на полку
+{
+  PVZ.state.newGame();
+  PVZ.state.data.apps = ['appstore', 'phone', 'terminal', 'market', 'reviews'];
+  PVZ.state.data.tutorialSeen = true;
+  const rs = PVZ.scenes.shift({ day: 3, phase: 'day' });
+  PVZ.game.trans = null;
+  PVZ.game.setScene(rs);
+  const rst = rs.debug.st;
+  rst.phase = 'day'; rst.shiftOpen = true; rst.doorOpen = true; rst.lightsOn = true;
+  rst.clock = 13 * 60; rst.queue.length = 0; rst.customer = null;
+  rst.spawnT = 999; rst.eventT = 999;
+  const ro = rst.orders.find((o) => o.state === 'stored');
+  const rcell = ro && ro.cell;
+  if (ro) rs.debug.take(ro.id);
+  const rb = PVZ.art.heldReturnRect();
+  rs.onTap(rb.x + rb.w / 2, rb.y + rb.h / 2);
+  check('ошибочно взятую посылку можно вернуть на полку',
+    !!ro && !rst.held && ro.state === 'stored' && ro.cell === rcell,
+    JSON.stringify({ held: !!rst.held, state: ro && ro.state, cell: ro && ro.cell, orig: rcell }));
+
+  if (ro) rs.debug.take(ro.id);
+  if (rst.held) rst.held.unpacked = true;
+  rs.onTap(rb.x + rb.w / 2, rb.y + rb.h / 2);
+  check('вскрытую коробку вернуть нельзя', !!rst.held);
+}
+
 // --- мета-прогресс: вход, задачи, достижения, рекорды и сохранение
 {
   PVZ.state.newGame();

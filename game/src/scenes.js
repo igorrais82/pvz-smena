@@ -5504,6 +5504,39 @@
       }
     }
 
+    /* Вернуть ошибочно взятую посылку на полку. Если ячейка не указана —
+       возвращаем в исходную, иначе ищем свободную. */
+    function returnHeldToCell(cellId) {
+      var h = st.held;
+      if (!h) { msg('В руках нет посылки.', 'bad'); return false; }
+      if (h.unpacked) { msg('Коробка уже вскрыта — вернуть её на полку нельзя.', 'bad'); return false; }
+      var o = orderById(h.id);
+      if (!o) { st.held = null; return false; }
+      var target = cellId || o.cell;
+      if (!target || !canDrop(o, target)) {
+        target = null;
+        // ищем свободную ячейку, не считая саму возвращаемую посылку
+        for (var r = 0; r < sys.RACKS.length && !target; r++) {
+          for (var row = 0; row < sys.ROWS && !target; row++) {
+            for (var col = 0; col < sys.COLS && !target; col++) {
+              var cid = sys.cellId(sys.RACKS[r], row, col);
+              if (canDrop(o, cid)) target = cid;
+            }
+          }
+        }
+      }
+      if (!target) { msg('Нет свободной ячейки для возврата.', 'bad'); return false; }
+      o.cell = target;
+      o.state = 'stored';
+      st.held = null;
+      st.targetCell = null;
+      st.targetOrder = null;
+      PVZ.audio.ok();
+      PVZ.state.addMinutes(1);
+      msg('Посылка ' + o.code + ' возвращена в ячейку ' + target + '.', 'good');
+      return true;
+    }
+
     /* Посылка из ячейки сначала ложится на стол: вскрывать на весу нельзя */
     function placeHeldOnDesk() {
       var h = st.held;
@@ -8235,7 +8268,7 @@
             if (!st.held.unpacked) return 'Коробка на столе: нажмите на неё и вскройте — нож, пакет, товар.';
             return 'Товар в руках — нажмите на покупателя, чтобы отдать заказ.';
           }
-          if (st.held) return 'В руках чужая посылка: клиент ждёт ' + st.customer.code + '.';
+          if (st.held) return 'В руках чужая посылка: клиент ждёт ' + st.customer.code + '. Верните её кнопкой «Вернуть» в панели «В руках».';
           if (st.customer.codeScanned || st.customer.dictated) {
             if (PVZ.state.mods().autoCarry) return 'Код известен. Возьмите заказ из ячейки — лента привезёт его к стойке.';
             return 'Код известен. Возьмите заказ из ячейки, положите на стол и отсканируйте.';
@@ -8549,6 +8582,7 @@
     api.onDown = function (x, y) {
       if (st.unpack) { unpackDown(x, y); return; }
       if (MODALS() || st.view !== 'rack' || st.drag) return;
+      if (st.held) return; // с посылкой в руках ячейки только принимают её обратно
       var tabs = rackTabs();
       for (var i = 0; i < tabs.length; i++) if (U.hit(tabs[i], x, y)) return;
       var ord = trayAt(x, y);
@@ -8629,6 +8663,13 @@
 
       if (st.tut && st.tut.on && U.hit(tutSkipRect(), x, y)) { tutFinish(); return; }
 
+      // ошибочно взятую посылку можно вернуть кнопкой в панели «В руках»
+      if (st.held && !st.held.unpacked && PVZ.art && PVZ.art.heldReturnRect &&
+        U.hit(PVZ.art.heldReturnRect(), x, y)) {
+        returnHeldToCell(null);
+        return;
+      }
+
       if (st.threat) {
         if (U.hit(threatBannerRect(), x, y)) { openThreatPhone(); return; }
         if (st.threat.kind === 'bandit' && U.hit(threatPersonRect(), x, y)) { openBanditDialog(); return; }
@@ -8647,7 +8688,9 @@
             return;
           }
         }
-        if (tapCell(x, y) || trayAt(x, y)) return;
+        var heldCell = tapCell(x, y);
+        if (heldCell && st.held && !st.held.unpacked) { returnHeldToCell(heldCell); return; }
+        if (heldCell || trayAt(x, y)) return;
       }
 
       var hot = null;
