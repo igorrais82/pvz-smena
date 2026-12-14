@@ -1380,6 +1380,20 @@
     }
   ];
 
+  /* Постоянный внешний вид: форма головы, нос и телосложение выводятся из id.
+     Так персонаж одинаково выглядит в зале, коллекции и разговорах. */
+  C.CHARS.forEach(function (ch) {
+    var look = ch.look || (ch.look = {});
+    var h = 0;
+    for (var i = 0; i < ch.id.length; i++) h = (h * 31 + ch.id.charCodeAt(i)) >>> 0;
+    if (look.headShape === undefined) look.headShape = ['oval', 'round', 'square', 'long', 'heart', 'pear'][h % 6];
+    if (look.nose === undefined) look.nose = ['button', 'wide', 'pointy', 'long'][(h >> 3) % 4];
+    if (look.headScale === undefined) look.headScale = 0.9 + ((h >> 5) % 30) / 100;
+    if (look.build === undefined) look.build = 0.9 + ((h >> 9) % 28) / 100;
+    if (look.belly === undefined) look.belly = ((h >> 13) % 55) / 100;
+    if (look.shoulders === undefined) look.shoulders = 0.94 + ((h >> 17) % 18) / 100;
+  });
+
   /* ======================================================================
      СОСТОЯНИЕ
      ====================================================================== */
@@ -1603,6 +1617,16 @@
     Object.keys(look).forEach(function (k) {
       if (look[k] !== undefined) c[k] = look[k];
     });
+    // Постоянный персонаж должен выглядеть одинаково при каждой встрече:
+    // форма головы, вес и нос выводятся из id, если не заданы в look.
+    var h = 0;
+    for (var i = 0; i < ch.id.length; i++) h = (h * 31 + ch.id.charCodeAt(i)) >>> 0;
+    if (look.headShape === undefined) c.headShape = ['oval', 'round', 'square', 'long', 'heart', 'pear'][h % 6];
+    if (look.nose === undefined) c.nose = ['button', 'wide', 'pointy', 'long'][(h >> 3) % 4];
+    if (look.headScale === undefined) c.headScale = 0.9 + ((h >> 5) % 30) / 100;
+    if (look.build === undefined) c.build = 0.9 + ((h >> 9) % 28) / 100;
+    if (look.belly === undefined) c.belly = ((h >> 13) % 55) / 100;
+    if (look.shoulders === undefined) c.shoulders = 0.94 + ((h >> 17) % 18) / 100;
     return c;
   };
 

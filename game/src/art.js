@@ -592,7 +592,11 @@
       collar: opts.collar || U.pick(['round', 'v', 'polo']),
       // мультяшные пропорции: голова и телосложение гуляют от человека к человеку
       headScale: opts.headScale == null ? U.rand(0.86, 1.26) : opts.headScale,
+      headShape: opts.headShape || 'oval',
+      nose: opts.nose || 'button',
       build: opts.build == null ? U.rand(0.9, 1.22) : opts.build,
+      belly: opts.belly == null ? 0 : opts.belly,
+      shoulders: opts.shoulders == null ? 1 : opts.shoulders,
       name: opts.name || ''
     };
   };
@@ -611,6 +615,8 @@
   function personMetrics(p, h) {
     var hs = (p && p.headScale) || 1;
     var wf = (p && p.build) || 1;
+    var belly = (p && p.belly != null) ? p.belly : 0;
+    var sh = (p && p.shoulders) || 1;
     var headR = h * 0.135 * hs;
     var shoulder = h * 0.605;
     var headCY = shoulder + headR * 0.86;
@@ -624,25 +630,37 @@
       chest: h * 0.535,
       waist: h * 0.472,
       hip: h * 0.41,
-      shoulderW: h * 0.148 * wf
+      shoulderW: h * 0.148 * wf * sh,
+      bellyW: h * 0.14 * wf * (0.88 + belly * 0.42),
+      hipW: h * 0.118 * wf * (0.9 + belly * 0.2)
     };
   }
   art.personMetrics = personMetrics;
 
   // Крупная «яйцевидная» голова: шире в щеках, округлый подбородок.
   // headSub добавляет контур головы к уже начатому пути (нужно для капюшонов).
-  function headSub(ctx, headCY, R) {
-    ctx.moveTo(-R * 0.99, headCY - R * 0.32);
-    ctx.bezierCurveTo(-R * 1.0, headCY - R * 1.05, -R * 0.54, headCY - R * 1.16, 0, headCY - R * 1.16);
-    ctx.bezierCurveTo(R * 0.54, headCY - R * 1.16, R * 1.0, headCY - R * 1.05, R * 0.99, headCY - R * 0.32);
-    ctx.bezierCurveTo(R * 1.0, headCY + R * 0.28, R * 0.72, headCY + R * 0.96, 0, headCY + R * 1.0);
-    ctx.bezierCurveTo(-R * 0.72, headCY + R * 0.96, -R * 1.0, headCY + R * 0.28, -R * 0.99, headCY - R * 0.32);
+  function headSub(ctx, headCY, R, shape) {
+    // Разные формы головы: овал, круг, квадрат, вытянутая, сердце, груша.
+    var S = {
+      oval:   { top: 1.0, cheek: 1.0, jaw: 0.72, chin: 1.0 },
+      round:  { top: 0.92, cheek: 1.1, jaw: 0.84, chin: 0.97 },
+      square: { top: 1.02, cheek: 1.05, jaw: 0.92, chin: 0.94 },
+      long:   { top: 0.84, cheek: 0.9, jaw: 0.66, chin: 1.12 },
+      heart:  { top: 1.06, cheek: 0.99, jaw: 0.62, chin: 1.05 },
+      pear:   { top: 0.82, cheek: 0.94, jaw: 0.94, chin: 0.98 }
+    }[shape] || { top: 1, cheek: 1, jaw: 0.72, chin: 1 };
+    var tw = S.top, cw = S.cheek, jw = S.jaw, ch = S.chin;
+    ctx.moveTo(-R * 0.99 * cw, headCY - R * 0.32);
+    ctx.bezierCurveTo(-R * tw, headCY - R * 1.05, -R * 0.54 * tw, headCY - R * 1.16, 0, headCY - R * 1.16);
+    ctx.bezierCurveTo(R * 0.54 * tw, headCY - R * 1.16, R * tw, headCY - R * 1.05, R * 0.99 * cw, headCY - R * 0.32);
+    ctx.bezierCurveTo(R * cw, headCY + R * 0.28, R * 0.72 * jw, headCY + R * 0.96 * ch, 0, headCY + R * ch);
+    ctx.bezierCurveTo(-R * 0.72 * jw, headCY + R * 0.96 * ch, -R * cw, headCY + R * 0.28, -R * 0.99 * cw, headCY - R * 0.32);
     ctx.closePath();
   }
 
-  function headPath(ctx, headCY, R) {
+  function headPath(ctx, headCY, R, shape) {
     ctx.beginPath();
-    headSub(ctx, headCY, R);
+    headSub(ctx, headCY, R, shape);
   }
 
   /* Лицо: крупные глаза с жирной обводкой и бликом, толстые брови,
@@ -666,15 +684,18 @@
       angry = expr === 'angry' || expr === 'annoyed' || snarl,
       sad = expr === 'sad',
       conf = expr === 'confused',
-      tired = expr === 'tired';
+      tired = expr === 'tired',
+      curious = expr === 'curious',
+      smug = expr === 'smug',
+      surprised = expr === 'surprised';
     var evil = !!p.evil;
     var ink = 'rgba(32,20,13,0.96)';
     var hairInk = browColor(p.hair);
     var skinCol = P.skin[(p.skin == null ? 0 : p.skin) % P.skin.length];
     var ey = cy + R * 0.03;
     var eo = R * 0.375;
-    var eRX = R * (female ? 0.135 : 0.125) * (tired ? 0.9 : 1);
-    var eRY = R * (tired ? 0.11 : 0.16) * (angry ? 0.85 : 1) * (evil && !p.shades ? 0.82 : 1);
+    var eRX = R * (female ? 0.135 : 0.125) * (tired ? 0.9 : 1) * (surprised ? 1.08 : 1);
+    var eRY = R * (tired ? 0.11 : 0.16) * (angry ? 0.85 : 1) * (evil && !p.shades ? 0.82 : 1) * (surprised ? 1.18 : 1);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -687,7 +708,7 @@
     }
 
     // брови
-    var browY = cy - R * (evil ? 0.24 : 0.30);
+    var browY = cy - R * ((evil ? 0.24 : 0.30) + (surprised ? 0.08 : 0));
     [-1, 1].forEach(function (s) {
       var bx = cx + s * eo;
       ctx.strokeStyle = evil ? '#241611' : hairInk;
@@ -706,6 +727,15 @@
       } else if (tired) {
         ctx.moveTo(bx - s * R * 0.16, browY + R * 0.03);
         ctx.quadraticCurveTo(bx, browY + R * 0.06, bx + s * R * 0.15, browY);
+      } else if (surprised) {
+        ctx.moveTo(bx - s * R * 0.16, browY - R * 0.06);
+        ctx.quadraticCurveTo(bx, browY - R * 0.14, bx + s * R * 0.16, browY - R * 0.06);
+      } else if (curious && s > 0) {
+        ctx.moveTo(bx - R * 0.15, browY - R * 0.16);
+        ctx.quadraticCurveTo(bx, browY - R * 0.22, bx + R * 0.16, browY - R * 0.08);
+      } else if (smug && s > 0) {
+        ctx.moveTo(bx - s * R * 0.15, browY + R * 0.09);
+        ctx.quadraticCurveTo(bx, browY - R * 0.02, bx + s * R * 0.17, browY - R * 0.10);
       } else {
         ctx.moveTo(bx - s * R * 0.17, browY + R * 0.04);
         ctx.quadraticCurveTo(bx, browY - R * 0.10, bx + s * R * 0.17, browY + R * 0.01);
@@ -745,27 +775,28 @@
     } else {
       [-1, 1].forEach(function (s) {
         var ex = cx + s * eo;
-        var eyy = ey + (conf && s > 0 ? -R * 0.02 : 0);
+        var eyy = ey + (conf && s > 0 ? -R * 0.02 : 0) + (curious && s > 0 ? -R * 0.025 : 0);
+        var ry = smug && s > 0 ? eRY * 0.62 : eRY;
         if (evil) {
           // злой прищур под тяжёлой бровью
           ctx.beginPath();
-          ctx.ellipse(ex, eyy + eRY * 0.1, eRX * 1.08, eRY * 0.74, 0, 0, Math.PI * 2);
+          ctx.ellipse(ex, eyy + ry * 0.1, eRX * 1.08, ry * 0.74, 0, 0, Math.PI * 2);
           ctx.fillStyle = ink;
           ctx.fill();
           // обычный блик, только маленький
           ctx.beginPath();
-          ctx.ellipse(ex - eRX * 0.26, eyy - eRY * 0.08, eRX * 0.2, eRY * 0.16, 0, 0, Math.PI * 2);
+          ctx.ellipse(ex - eRX * 0.26, eyy - ry * 0.08, eRX * 0.2, ry * 0.16, 0, 0, Math.PI * 2);
           ctx.fillStyle = 'rgba(255,250,242,0.8)';
           ctx.fill();
           return;
         }
         ctx.beginPath();
-        ctx.ellipse(ex, eyy, eRX, eRY, 0, 0, Math.PI * 2);
+        ctx.ellipse(ex, eyy, eRX, ry, 0, 0, Math.PI * 2);
         ctx.fillStyle = ink;
         ctx.fill();
         // блик
         ctx.beginPath();
-        ctx.ellipse(ex - eRX * 0.32, eyy - eRY * 0.40, eRX * 0.44, eRY * 0.32, 0, 0, Math.PI * 2);
+        ctx.ellipse(ex - eRX * 0.32, eyy - ry * 0.40, eRX * 0.44, ry * 0.32, 0, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(255,252,246,0.95)';
         ctx.fill();
         // ресницы
@@ -773,10 +804,10 @@
           ctx.strokeStyle = ink;
           ctx.lineWidth = Math.max(1.6, R * 0.05);
           ctx.beginPath();
-          ctx.moveTo(ex + s * eRX * 0.7, eyy - eRY * 0.72);
-          ctx.lineTo(ex + s * eRX * 1.45, eyy - eRY * 1.05);
-          ctx.moveTo(ex + s * eRX * 0.95, eyy - eRY * 0.2);
-          ctx.lineTo(ex + s * eRX * 1.6, eyy - eRY * 0.42);
+          ctx.moveTo(ex + s * eRX * 0.7, eyy - ry * 0.72);
+          ctx.lineTo(ex + s * eRX * 1.45, eyy - ry * 1.05);
+          ctx.moveTo(ex + s * eRX * 0.95, eyy - ry * 0.2);
+          ctx.lineTo(ex + s * eRX * 1.6, eyy - ry * 0.42);
           ctx.stroke();
         }
         // мешки под глазами
@@ -784,7 +815,7 @@
           ctx.strokeStyle = 'rgba(120,80,58,0.4)';
           ctx.lineWidth = Math.max(1.2, R * 0.035);
           ctx.beginPath();
-          ctx.arc(ex, eyy + eRY * 0.2, eRX * 0.9, Math.PI * 0.2, Math.PI * 0.8);
+          ctx.arc(ex, eyy + ry * 0.2, eRX * 0.9, Math.PI * 0.2, Math.PI * 0.8);
           ctx.stroke();
         }
       });
@@ -829,11 +860,29 @@
       ctx.restore();
     }
 
-    // нос — маленькая «кнопка»
-    ctx.beginPath();
-    ctx.ellipse(cx + R * 0.01, cy + R * 0.27, R * 0.075, R * 0.05, 0, 0, Math.PI * 2);
+    // нос: кнопка, широкий, острый или длинный
     ctx.fillStyle = 'rgba(150,86,58,0.32)';
-    ctx.fill();
+    var nose = p.nose || 'button';
+    if (nose === 'wide') {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + R * 0.30, R * 0.13, R * 0.055, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (nose === 'pointy') {
+      ctx.beginPath();
+      ctx.moveTo(cx - R * 0.06, cy + R * 0.24);
+      ctx.lineTo(cx + R * 0.07, cy + R * 0.30);
+      ctx.lineTo(cx - R * 0.04, cy + R * 0.34);
+      ctx.closePath();
+      ctx.fill();
+    } else if (nose === 'long') {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + R * 0.32, R * 0.065, R * 0.105, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.ellipse(cx + R * 0.01, cy + R * 0.27, R * 0.075, R * 0.05, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // румянец — только у добрых
     if (!evil) {
@@ -918,6 +967,29 @@
         ctx.stroke();
       }
       ctx.restore();
+    } else if (surprised) {
+      ctx.beginPath();
+      ctx.ellipse(cx, my + R * 0.02, R * 0.105, R * 0.13, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(122,58,50,0.6)';
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(1.4, R * 0.05);
+      ctx.stroke();
+    } else if (curious) {
+      ctx.beginPath();
+      ctx.ellipse(cx + R * 0.07, my + R * 0.02, R * 0.085, R * 0.075, -0.25, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(122,58,50,0.45)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(70,40,30,0.75)';
+      ctx.lineWidth = Math.max(1.4, R * 0.045);
+      ctx.stroke();
+    } else if (smug) {
+      ctx.strokeStyle = female ? 'rgba(160,66,62,0.95)' : 'rgba(120,58,46,0.9)';
+      ctx.lineWidth = Math.max(2, R * 0.07);
+      ctx.beginPath();
+      ctx.moveTo(cx - R * 0.22, my + R * 0.04);
+      ctx.quadraticCurveTo(cx - R * 0.02, my + R * 0.12, cx + R * 0.24, my - R * 0.08);
+      ctx.stroke();
     } else if (happy) {
       ctx.beginPath();
       ctx.moveTo(cx - R * 0.24, my - R * 0.06);
@@ -1303,6 +1375,7 @@
   function guestHood(ctx, cy, R, lw, opts) {
     var flare = opts.flare == null ? 1.26 : opts.flare;
     var tip = opts.tip || 0;
+    var shape = opts.shape || 'oval';
     function outer() {
       ctx.moveTo(-R * flare, cy - R * 0.18);
       ctx.bezierCurveTo(-R * (flare + 0.02), cy - R * 1.26, -R * 0.68, cy - R * 1.42, 0, cy - R * (1.44 + tip));
@@ -1315,7 +1388,7 @@
     ctx.save();
     ctx.beginPath();
     outer();
-    headSub(ctx, cy, R * 0.985);
+    headSub(ctx, cy, R * 0.985, shape);
     ctx.clip('evenodd');
     ctx.beginPath();
     outer();
@@ -1323,7 +1396,7 @@
     ctx.fill();
     // объём: тень по внутреннему краю и по низу капюшона
     ctx.beginPath();
-    headSub(ctx, cy, R * 1.02);
+    headSub(ctx, cy, R * 1.02, shape);
     ctx.strokeStyle = 'rgba(0,0,0,0.3)';
     ctx.lineWidth = R * 0.22;
     ctx.stroke();
@@ -1336,10 +1409,10 @@
     // тень от капюшона на лице
     ctx.save();
     ctx.beginPath();
-    headSub(ctx, cy, R * 0.985);
+    headSub(ctx, cy, R * 0.985, shape);
     ctx.clip();
     ctx.beginPath();
-    headSub(ctx, cy, R * 0.88);
+    headSub(ctx, cy, R * 0.88, shape);
     ctx.strokeStyle = 'rgba(22,16,26,0.26)';
     ctx.lineWidth = R * 0.34;
     ctx.stroke();
@@ -1347,7 +1420,7 @@
     // кант у лица
     if (opts.trim) {
       ctx.beginPath();
-      headSub(ctx, cy, R * 0.985);
+      headSub(ctx, cy, R * 0.985, shape);
       ctx.strokeStyle = opts.trim;
       ctx.lineWidth = Math.max(1.6, R * 0.07);
       ctx.stroke();
@@ -1484,10 +1557,10 @@
     var g = p.guest;
     if (!g) return;
     if (g === 'respirator') {
-      guestHood(ctx, cy, R, lw, { fill: '#241f2b', trim: 'rgba(107,47,58,0.9)', tip: 0.06 });
+      guestHood(ctx, cy, R, lw, { fill: '#241f2b', trim: 'rgba(107,47,58,0.9)', tip: 0.06, shape: p.headShape });
       guestRespirator(ctx, cy, R, lw, '#3b3644');
     } else if (g === 'watch') {
-      guestHood(ctx, cy, R, lw, { fill: '#1c2434', trim: 'rgba(201,162,39,0.8)', tip: 0.36 });
+      guestHood(ctx, cy, R, lw, { fill: '#1c2434', trim: 'rgba(201,162,39,0.8)', tip: 0.36, shape: p.headShape });
       guestDomino(ctx, cy, R, lw, '#12161f');
     } else if (g === 'courier') {
       guestMustache(ctx, cy, R, lw, p.hair);
@@ -1522,8 +1595,8 @@
     var waist = gy - M.waist;
     var hip = gy - M.hip;
     var sw = M.shoulderW;
-    var bw = h * 0.14 * M.wf;
-    var hw = h * 0.118 * M.wf;
+    var bw = M.bellyW;
+    var hw = M.hipW;
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -1580,7 +1653,7 @@
         ctx.fill();
       });
       ctx.beginPath();
-      headPath(ctx, headCY, headR);
+      headPath(ctx, headCY, headR, p.headShape);
       ctx.fill();
       if (p.style !== 'bald') {
         ctx.beginPath();
@@ -1957,7 +2030,7 @@
 
     // голова
     ctx.beginPath();
-    headPath(ctx, headCY, headR);
+    headPath(ctx, headCY, headR, p.headShape);
     ctx.fillStyle = skin;
     ctx.fill();
     ctx.save();
@@ -1977,7 +2050,7 @@
     ctx.fill();
     ctx.restore();
     ctx.beginPath();
-    headPath(ctx, headCY, headR);
+    headPath(ctx, headCY, headR, p.headShape);
     ctx.strokeStyle = INK;
     ctx.lineWidth = lw;
     ctx.stroke();

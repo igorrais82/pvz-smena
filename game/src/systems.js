@@ -367,6 +367,10 @@
     }
   };
 
+  var CUSTOMER_HEADS = ['oval', 'oval', 'round', 'round', 'square', 'long', 'heart', 'pear'];
+  var CUSTOMER_NOSES = ['button', 'button', 'wide', 'pointy', 'long'];
+  var CUSTOMER_EXPRS = ['neutral', 'neutral', 'happy', 'tired', 'annoyed', 'curious', 'sad', 'smug', 'surprised'];
+
   sys.makeCustomer = function (opts) {
     opts = opts || {};
     var female = opts.female == null ? U.chance(0.55) : opts.female;
@@ -376,8 +380,9 @@
       : U.pick(['short', 'bald', 'short', 'curly', 'bun', 'short']);
     var skinId = (PVZ.state && PVZ.state.skinChoice) ? PVZ.state.skinChoice('customers') : 'standard';
     var pal = CUSTOMER_SKINS[skinId] || CUSTOMER_SKINS.standard;
+    var expr = opts.expr || U.pick(CUSTOMER_EXPRS);
     var p = art.makePerson({
-      expr: 'neutral',
+      expr: expr,
       shirt: U.pick(pal.shirts),
       pants: U.pick(pal.pants),
       style: style,
@@ -386,7 +391,13 @@
       hat: U.chance(female ? 0.08 : 0.16) ? U.pick(['cap', 'beanie']) : null,
       glasses: U.chance(female ? 0.2 : 0.26),
       beard: !female && U.chance(0.16),
-      bangs: U.chance(female ? 0.6 : 0.3)
+      bangs: U.chance(female ? 0.6 : 0.3),
+      headShape: opts.headShape || U.pick(CUSTOMER_HEADS),
+      nose: opts.nose || U.pick(CUSTOMER_NOSES),
+      headScale: opts.headScale == null ? U.rand(0.84, 1.3) : opts.headScale,
+      build: opts.build == null ? U.rand(0.8, 1.32) : opts.build,
+      belly: opts.belly == null ? (U.chance(0.45) ? U.rand(0.25, 1) : U.rand(0, 0.18)) : opts.belly,
+      shoulders: opts.shoulders == null ? U.rand(0.9, 1.12) : opts.shoulders
     });
     p.name = opts.name || (female ? U.pick(NAMES_F) : U.pick(NAMES_M));
     p.last = opts.last || (female ? U.pick(LAST_F) : U.pick(LAST_M));
@@ -394,12 +405,12 @@
     p.mood = mood.id;
     p.moodLabel = mood.label;
     p.moodIcon = mood.icon;
-    p.expr = opts.expr || 'neutral';
+    p.expr = expr;
     p.bag = U.chance(0.4) ? U.pick(['bag', 'backpack']) : 'none';
     p.phone = opts.phone || pickPhone();
     p.phoneLabel = (sys.PHONES.find(function (x) { return x.id === p.phone; }) || {}).label || 'смартфон';
     p.coat = U.chance(0.45) ? U.pick(['#4a5f7a', '#7a4a4a', '#5d6a4e', '#3e4a5a', '#8a6a4a']) : null;
-    p.height = U.rand(0.90, 1.14);
+    p.height = U.rand(0.88, 1.16);
     p.bubble = null;
     p.bubbleAlpha = 0;
     return p;

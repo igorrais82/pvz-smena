@@ -1742,6 +1742,31 @@ PVZ.input.down = false;
   check('реплика у края экрана не вылезает за canvas',
     edgeBubble.x >= 12 && edgeBubble.x + edgeBubble.w <= 1268,
     JSON.stringify(edgeBubble));
+
+  // Разнообразие покупателей: формы головы, вес, носы и выражения.
+  const people = [];
+  for (let i = 0; i < 80; i++) people.push(PVZ.sys.makeCustomer());
+  const shapes = new Set(people.map((p) => p.headShape));
+  const exprs = new Set(people.map((p) => p.expr));
+  const noses = new Set(people.map((p) => p.nose));
+  const builds = people.map((p) => p.build);
+  const bellies = people.map((p) => p.belly);
+  check('покупатели различаются формой головы, весом и лицом',
+    shapes.size >= 3 && exprs.size >= 4 && noses.size >= 2 &&
+    Math.max.apply(null, builds) - Math.min.apply(null, builds) > 0.2 &&
+    Math.max.apply(null, bellies) > 0.4,
+    JSON.stringify({ shapes: shapes.size, exprs: exprs.size, noses: noses.size, build: [Math.min.apply(null, builds), Math.max.apply(null, builds)], belly: Math.max.apply(null, bellies) }));
+  PVZ.art.drawPerson(ctxStub, people[0], 640, 700, 400, {});
+  check('новый тип покупателя рисуется без ошибок', !!people[0]);
+
+  const castCh = PVZ.cast.CHARS[0];
+  const castA = PVZ.sys.makeCustomer();
+  const castB = PVZ.sys.makeCustomer();
+  PVZ.cast.dress(castA, castCh);
+  PVZ.cast.dress(castB, castCh);
+  check('постоянный персонаж сохраняет форму головы и вес',
+    castA.headShape === castB.headShape && castA.build === castB.build,
+    [castA.headShape, castB.headShape, castA.build, castB.build].join(','));
 }
 
 if (errors.length) {
