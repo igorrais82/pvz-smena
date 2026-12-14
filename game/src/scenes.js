@@ -2584,6 +2584,18 @@
       c.orderIds = [];
       c.reviewed = false;
 
+      // Возврат — это реальный товар, который клиент принёс обратно.
+      // До согласия игрока он ждёт у покупателя и не попадает в зону возвратов.
+      if (kind === 'return') {
+        c.returnOrder = sys.makeOrder({ day: st.day, state: 'pending' });
+        c.returnOrder.cod = false;
+        c.returnOrder.docs = false;
+        c.returnOrder.fragile = false;
+        c.code = c.returnOrder.code;
+        c.item = c.returnOrder.item;
+        c.ask = 'Возврат: ' + c.returnOrder.item.toLowerCase() + '.';
+      }
+
       var mood = sys.mood(c.mood);
       var base = kind === 'resolve' ? 0.03 : kind === 'shady' ? 0.005 : kind === 'cat_story' ? 0.008 : kind === 'story' ? 0.017 : kind === 'return' ? 0.022 : kind === 'question' ? 0.018 : kind === 'guest' ? 0.008 : 0.024;
       c.patienceRate = base / mood.patience * patienceScale(st.day) * (mod.patience || 1) * (st.mods.patience || 1) *
@@ -2649,6 +2661,8 @@
         c.revealed = true;
         // «Камера у стойки»: код с телефона читается сразу, без мини-игры
         if (PVZ.state.mods().autoCode) c.codeScanned = true;
+      } else if (c.kind === 'return') {
+        c.bubble = hi || ('Хочу вернуть «' + (c.item || 'заказ') + '» — не подошло.');
       } else if (c.kind === 'npc') {
         c.bubble = U.pick(['Есть разговор.', 'Здравствуйте. На пару слов?', 'Можно вас на минуту?']);
       } else {
@@ -3784,24 +3798,41 @@
       }
     }
 
+    function acceptReturnOrder(c) {
+      var o = c.returnOrder;
+      if (!o) {
+        o = sys.makeOrder({ day: st.day, state: 'return' });
+        o.cod = false;
+        o.docs = false;
+        o.fragile = false;
+        c.returnOrder = o;
+      }
+      if (st.orders.indexOf(o) < 0) st.orders.push(o);
+      o.state = 'return';
+      o.cell = null;
+      o.customer = null;
+      return o;
+    }
+
     function openReturn(c) {
       openDialog({
         name: c.name + ' ' + c.last,
         person: c,
         role: 'возврат',
         mood: c.moodIcon + ' ' + c.moodLabel,
-        text: 'Хочу вернуть заказ — не подошло. Что мне делать?',
+        text: 'Хочу вернуть «' + (c.item || 'заказ') + '» — не подошло. Что мне делать?',
         choices: [
           {
             label: 'Принять товар и оформить заявку',
             hint: '+' + TARIFF.ret + ' ₽ · 2 мин',
             fx: { time: 2, rating: 0.04 },
             cb: function () {
+              var o = acceptReturnOrder(c);
               st.stats.returns++;
               st.stats.revenue += TARIFF.ret;
               PVZ.state.addMoney(TARIFF.ret);
               PVZ.audio.ok();
-              msg('Возврат оформлен («' + U.pick(sys.RETURN_REASONS) + '»). +' + TARIFF.ret + ' ₽', 'good');
+              msg('Возврат оформлен: «' + o.item + '» → в зону возвратов. +' + TARIFF.ret + ' ₽', 'good');
               leaveCustomer(c, true);
             }
           },
@@ -6524,6 +6555,7 @@
       }
       st.returnsDone = true;
       setObjective('returns', true);
+      list.forEach(function (o) { o.state = 'returned'; o.cell = null; });
       PVZ.audio.ok();
       PVZ.state.addRating(0.02);
       msg('Возвраты переданы курьеру: ' + list.length + ' шт.', 'good');
@@ -7409,6 +7441,7 @@
       spawn: spawnCustomer,
       step: stepUpCustomer,
       take: function (id) { var o = orderById(id); if (o) takeFromCell(o); },
+      openReturn: openReturn,
       view: setView,
       msg: msg,
       startPhase: startPhase,

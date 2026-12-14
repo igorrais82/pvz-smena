@@ -1681,6 +1681,31 @@ PVZ.input.down = false;
   check('вскрытую коробку вернуть нельзя', !!rst.held);
 }
 
+// --- возврат покупателя создаёт реальный товар в зоне возвратов
+{
+  PVZ.state.newGame();
+  PVZ.state.data.apps = ['appstore', 'phone', 'terminal', 'market', 'reviews'];
+  PVZ.state.data.tutorialSeen = true;
+  const retScene = PVZ.scenes.shift({ day: 3, phase: 'day' });
+  PVZ.game.trans = null;
+  PVZ.game.setScene(retScene);
+  const retSt = retScene.debug.st;
+  retSt.phase = 'day'; retSt.shiftOpen = true; retSt.doorOpen = true; retSt.lightsOn = true;
+  retSt.clock = 13 * 60; retSt.queue.length = 0; retSt.customer = null;
+  retSt.spawnT = 999; retSt.eventT = 999;
+  retScene.debug.spawn('return');
+  const rc = retSt.queue.pop();
+  retSt.customer = rc;
+  retScene.debug.openReturn(rc);
+  check('покупатель-возврат открывает диалог возврата', !!retSt.dlg, JSON.stringify({ kind: rc.kind, item: rc.item }));
+  const rr = retSt.dlg && retSt.dlg.choiceRects[0];
+  if (rr) retScene.onTap(rr.x + 20, rr.y + 20);
+  const returned = retSt.orders.filter((o) => o.state === 'return');
+  check('принятый возврат попадает в зону возвратов',
+    retSt.stats.returns >= 1 && returned.length >= 1 && returned[0].item === rc.item,
+    JSON.stringify({ returns: retSt.stats.returns, items: returned.map((o) => o.item), item: rc.item }));
+}
+
 // --- мета-прогресс: вход, задачи, достижения, рекорды и сохранение
 {
   PVZ.state.newGame();
