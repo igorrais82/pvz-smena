@@ -30,12 +30,14 @@
     var canvas = G.canvas;
     var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     var ua = navigator.userAgent || '';
-    var lowPower = /Android/i.test(ua) && ((navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 4) <= 3);
+    var android = /Android/i.test(ua);
+    var lowPower = android && ((navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 4) <= 3);
     PVZ.lowPower = lowPower;
     if (PVZ.art) PVZ.art.lowPower = lowPower;
     G.mobile = /Android|iPhone|iPad|Mobile/i.test(ua);
-    // на слабом Android не рендерим лишние пиксели: 1280×720 и так растягивается на экран
-    var scale = lowPower ? 1 : (dpr >= 2 ? 1.25 : 1);
+    // На Android рисуем в 1280×720: это освобождает CPU/GPU под WebAudio
+    // и снижает риск underrun-ов на разных моделях.
+    var scale = (lowPower || android) ? 1 : (dpr >= 2 ? 1.25 : 1);
     G.scale = scale;
     canvas.width = Math.round(1280 * scale);
     canvas.height = Math.round(720 * scale);

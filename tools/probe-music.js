@@ -6,6 +6,7 @@ const vm = require('vm');
 
 const errors = [];
 const starts = { osc: [], noise: [] };
+const made = { conv: 0, comp: 0, delay: 0, filters: 0 };
 
 function fakeParam(name, value) {
   return {
@@ -57,16 +58,23 @@ class FakeAudioContext {
     });
   }
   createBiquadFilter() {
+    made.filters++;
     return connectable({
       type: 'lowpass',
       frequency: fakeParam('frequency', 1000),
       Q: fakeParam('Q', 1)
     });
   }
+  createDelay() {
+    made.delay++;
+    return connectable({ delayTime: fakeParam('delayTime', 0) });
+  }
   createConvolver() {
+    made.conv++;
     return connectable({ buffer: null, normalize: true });
   }
   createDynamicsCompressor() {
+    made.comp++;
     return connectable({
       threshold: fakeParam('threshold', -24),
       knee: fakeParam('knee', 30),
@@ -195,9 +203,45 @@ try {
   step(1, 0.9, 'scary', 'evening');
   if (PVZ.music.gainScale !== 0.15) errors.push('громкость радио потерялась');
 
+  // ЛЁГКИЙ РЕЖИМ ДЛЯ ANDROID: без ConvolverNode и компрессора, эхо на задержке
+  const fullMade = Object.assign({}, made);
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { userAgent: 'Mozilla/5.0 (Linux; Android 16; Realme 12 Pro+ 5G) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36' },
+    configurable: true, writable: true
+  });
+  PVZ.audio.ready = false;
+  PVZ.audio.ctx = null;
+  PVZ.audio.master = null;
+  PVZ.music.ctx = null;
+  PVZ.music.timer = null;
+  PVZ.music.bus = null;
+  PVZ.music.comp = null;
+  PVZ.music.themeId = '';
+  PVZ.music.pendingTheme = 'morning';
+  PVZ.music.silent = false;
+  PVZ.music.mood = 'calm';
+  PVZ.music.gainScale = 1;
+  PVZ.music.setTrack(1);
+  PVZ.audio.init();
+  PVZ.music.ensure();
+  if (!PVZ.music.lite) errors.push('на Android не включился лёгкий аудиорежим');
+  if (made.conv !== fullMade.conv) errors.push('в лёгком режиме остался ConvolverNode');
+  if (made.comp !== fullMade.comp) errors.push('в лёгком режиме остался компрессор');
+  if (made.delay !== fullMade.delay) errors.push('в лёгком режиме осталась задержка/реверб');
+  if (made.filters !== fullMade.filters) errors.push('в лёгком режиме остались фильтры: ' + (made.filters - fullMade.filters));
+  osc0 = starts.osc.length;
+  noise0 = starts.noise.length;
+  step(4, 0.2, 'calm', 'morning');
+  if (PVZ.music.themeId !== 'morning') errors.push('лёгкий режим не играет утро: ' + PVZ.music.themeId);
+  const liteOsc = starts.osc.length - osc0;
+  const liteNoise = starts.noise.length - noise0;
+  if (liteOsc < 25) errors.push('в лёгком режиме слишком мало нот утра: ' + liteOsc);
+  if (liteNoise !== 0) errors.push('в лёгком режиме остались шумовые удары: ' + liteNoise);
+
   if (!errors.length) {
     console.log('МУЗЫКА ОК: утро ' + morningOsc + ' нот, день ' + dayOsc + ' нот, вечер ' + eveningOsc +
-      ' нот, мафия ' + mafiaOsc + ' нот / ' + mafiaNoise + ' шумов; тем ' + names.length);
+      ' нот, мафия ' + mafiaOsc + ' нот / ' + mafiaNoise + ' шумов; тем ' + names.length +
+      '; Android lite: ' + liteOsc + ' нот / ' + liteNoise + ' шумов');
   }
 } catch (e) {
   console.error('EXCEPTION: ' + (e.stack || e));

@@ -21,7 +21,17 @@ const ASSETS = [
   './src/boxes.js',
   './src/apps.js',
   './src/scenes.js',
-  './src/main.js'
+  './src/main.js',
+  './audio/menu.js',
+  './audio/morning.js',
+  './audio/day.js',
+  './audio/evening.js',
+  './audio/mafia.js',
+  './audio/lofi.js',
+  './audio/night.js',
+  './audio/jazz.js',
+  './audio/chip.js',
+  './audio/classic.js'
 ];
 
 self.addEventListener('install', function (event) {

@@ -14,6 +14,7 @@
     "build": "node tools/build.js",
     "build:single": "node tools/build-single.js",
     "build:pc": "node tools/build-pc.js",
+    "audio:render": "node tools/render-audio.js",
     "build:android": "node tools/build-android.js",
     "build:all": "node tools/build-all.js",
     "icons:android": "python tools/make-android-icons.py",

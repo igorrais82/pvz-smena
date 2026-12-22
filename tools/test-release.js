@@ -77,6 +77,9 @@ PVZ.state.data = PVZ.state.fresh();
 PVZ.state.data.apps = ['appstore', 'phone', 'premium', 'chat'];
 
 check('провайдер релиза — RuStore', PVZ.pay.provider() === 'rustore', PVZ.pay.provider());
+check('предрендеренные аудиобуферы для Android на месте',
+  ['menu', 'morning', 'day', 'evening', 'mafia', 'lofi', 'night', 'jazz', 'chip', 'classic']
+    .every((id) => fs.existsSync(path.join(ROOT, 'audio', id + '.js'))));
 check('без моста деньги не принимаются', PVZ.pay.canPay() === false);
 check('без моста рекламы нет', PVZ.ads.available() === false);
 check('Premium store скрыт без платежей и рекламы',

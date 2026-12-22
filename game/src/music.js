@@ -5,12 +5,40 @@
   var PVZ = window.PVZ;
   var U = PVZ.util;
 
+  /* Облегчённый аудиорежим включается на Android (Chrome и WebView): там
+     тяжёлый ConvolverNode и плотный граф дают underrun-ы. ?audio=full
+     оставляет полный тракт для отладки, ?audio=lite включает его везде. */
+  function detectLite() {
+    try {
+      var q = (typeof location !== 'undefined' && location && location.search) || '';
+      if (q) {
+        var mode = '';
+        if (typeof URLSearchParams !== 'undefined') mode = new URLSearchParams(q).get('audio') || '';
+        else {
+          var m = q.match(/[?&]audio=([^&]+)/);
+          mode = m ? decodeURIComponent(m[1]) : '';
+        }
+        if (mode === 'full') return false;
+        if (mode === 'lite') return true;
+      }
+    } catch (e) { /* не мешаем запуску */ }
+    var nav = (typeof navigator !== 'undefined' && navigator) || {};
+    return /Android/i.test(nav.userAgent || '');
+  }
+
   /* Саундтрек синтезируется в WebAudio: ни файлов, ни загрузок.
      У утра, дня и вечера — свои пьесы; у визита мафии — отдельная тревожная
      тема; у каждой радиостанции — свой эфир. Тема — это не набор случайных
      пиков, а аккордовая сетка, бас, мелодия, арпеджио и ритм. */
   var M = (PVZ.music = {
     ctx: null,
+    lite: false,       // облегчённый тракт для Android: без свёртки и компрессора
+    pre: false,        // на Android играем заранее отрендеренные буферы
+    preBufs: null,
+    preLoading: null,
+    preVoices: [],
+    preWanted: null,
+    preOrder: [],
     bus: null,        // общая громкость музыки
     comp: null,
     spaceIn: null,    // вход в ревербератор
@@ -42,10 +70,18 @@
       if (this.ctx === a.ctx) return true;
       var c = a.ctx;
       this.ctx = c;
+      this.lite = detectLite();
+      this.pre = !!(this.lite && typeof document !== 'undefined' &&
+        typeof document.createElement === 'function' && c.decodeAudioData);
+      this.preBufs = {};
+      this.preLoading = {};
+      this.preVoices = [];
+      this.preWanted = null;
+      this.preOrder = [];
       this.bus = c.createGain();
       this.bus.gain.value = 0.0001;
       this.bus.connect(a.master);
-      if (c.createDynamicsCompressor) {
+      if (!this.lite && c.createDynamicsCompressor) {
         this.comp = c.createDynamicsCompressor();
         this.comp.threshold.value = -20;
         this.comp.knee.value = 22;
@@ -55,25 +91,31 @@
         this.bus.disconnect();
         this.bus.connect(this.comp);
         this.comp.connect(a.master);
+      } else {
+        this.comp = null;
       }
-      // общий «воздух»: короткий реверб на всю музыку
-      this.spaceIn = c.createGain();
-      this.spaceIn.gain.value = 1;
-      var hp = c.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 220;
-      var conv = c.createConvolver();
-      conv.buffer = this.impulse(1.7, 2.6);
-      var lp = c.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 4200;
-      var wet = c.createGain();
-      wet.gain.value = 0.75;
-      this.spaceIn.connect(hp);
-      hp.connect(conv);
-      conv.connect(lp);
-      lp.connect(wet);
-      wet.connect(this.bus);
+      // общий «воздух»: в полном тракте — свёртка, в лёгком — сухой звук
+      // без единого фильтра и задержки: только генераторы и усиление
+      this.spaceIn = null;
+      if (!this.lite) {
+        this.spaceIn = c.createGain();
+        this.spaceIn.gain.value = 1;
+        var hp = c.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 220;
+        var conv = c.createConvolver();
+        conv.buffer = this.impulse(1.7, 2.6);
+        var lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 4200;
+        var wet = c.createGain();
+        wet.gain.value = 0.75;
+        this.spaceIn.connect(hp);
+        hp.connect(conv);
+        conv.connect(lp);
+        lp.connect(wet);
+        wet.connect(this.bus);
+      }
       // шумовой буфер для перкуссии и шорохов
       var len = Math.floor(c.sampleRate * 4);
       this.noiseBuf = c.createBuffer(1, len, c.sampleRate);
@@ -85,13 +127,16 @@
         var g = c.createGain();
         g.gain.value = 0.0001;
         var send = c.createGain();
-        send.gain.value = 0.2;
+        send.gain.value = this.spaceIn ? 0.2 : 0.0001;
         g.connect(this.bus);
-        g.connect(send);
-        send.connect(this.spaceIn);
+        if (this.spaceIn) {
+          g.connect(send);
+          send.connect(this.spaceIn);
+        }
         this.slots.push({ gain: g, send: send, theme: '' });
       }
       this.active = 0;
+      this._busTarget = null;
       this.themeId = '';
       this.bar = 0;
       this.nextBarTime = c.currentTime + 0.12;
@@ -114,6 +159,129 @@
         }
       }
       return buf;
+    },
+
+    /* ---------------- готовые буферы (Android lite) ----------------
+       Темы заранее отрендерены в OGG и упакованы в audio/<тема>.js как
+       base64. На телефоне работает только BufferSource + Gain: ни одного
+       осциллятора, фильтра или свёртки в реальном времени. */
+    loadPre: function (id) {
+      var self = this;
+      if (!this.preBufs) this.preBufs = {};
+      if (this.preBufs[id] || (this.preLoading && this.preLoading[id])) return;
+      this.preLoading[id] = true;
+      var done = function () { self.preLoading[id] = false; };
+      var fail = function () { done(); self.preFail(id); };
+      try {
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'audio/' + id + '.js';
+        s.onload = function () {
+          if (!self.pre) { done(); return; }
+          var b64 = window.PVZ_AUDIO && window.PVZ_AUDIO[id];
+          if (!b64) { fail(); return; }
+          var bytes;
+          try {
+            var bin = atob(b64);
+            bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          } catch (e) { fail(); return; }
+          try {
+            self.ctx.decodeAudioData(bytes.buffer, function (buf) {
+              done();
+              if (!self.pre) return;
+              self.preBufs[id] = buf;
+              if (window.PVZ_AUDIO) {
+                try { delete window.PVZ_AUDIO[id]; } catch (e) { window.PVZ_AUDIO[id] = null; }
+              }
+              // держим в памяти не больше пяти декодированных тем
+              self.preOrder = self.preOrder || [];
+              var oi = self.preOrder.indexOf(id);
+              if (oi >= 0) self.preOrder.splice(oi, 1);
+              self.preOrder.push(id);
+              while (self.preOrder.length > 5) {
+                var drop = self.preOrder.shift();
+                if (drop === self.preWanted || drop === id) { self.preOrder.push(drop); break; }
+                delete self.preBufs[drop];
+              }
+            }, function () { fail(); });
+          } catch (e) { fail(); }
+        };
+        s.onerror = fail;
+        (document.head || document.body || document.documentElement).appendChild(s);
+      } catch (e) { fail(); }
+    },
+    preFail: function () {
+      if (!this.pre) return;
+      this.pre = false;
+      for (var i = 0; i < this.preVoices.length; i++) {
+        var v = this.preVoices[i];
+        try { v.src.stop(); } catch (e) {}
+        try { v.src.disconnect(); v.gain.disconnect(); } catch (e) {}
+      }
+      this.preVoices = [];
+      this.themeId = '';
+      this.pendingTheme = this.wantedTheme();
+      if (this.ctx) {
+        this.bar = 0;
+        this.nextBarTime = this.ctx.currentTime + 0.08;
+      }
+      this.forceNow = true;
+      this.forceFade = 0.25;
+    },
+    preStart: function (id) {
+      if (!this.pre || !this.ctx || !this.preBufs || !this.preBufs[id]) return;
+      for (var i = 0; i < this.preVoices.length; i++) {
+        if (this.preVoices[i].id === id && this.preVoices[i].target > 0) return;
+      }
+      var src, g;
+      try {
+        src = this.ctx.createBufferSource();
+        src.buffer = this.preBufs[id];
+        src.loop = true;
+        g = this.ctx.createGain();
+        g.gain.value = 0.0001;
+        src.connect(g);
+        g.connect(this.bus);
+        src.start(0);
+      } catch (e) { this.preFail(); return; }
+      this.preVoices.push({ id: id, src: src, gain: g, level: 0, target: 1 });
+      this.themeId = id;
+      this.pendingTheme = id;
+      this.bar = 0;
+      this.nextBarTime = this.ctx.currentTime;
+    },
+    preUpdate: function (dt, wanted) {
+      if (wanted !== this.preWanted) {
+        this.preWanted = wanted;
+        this.themeId = wanted || '';
+        if (!wanted) this.pendingTheme = null;
+      }
+      if (wanted) {
+        if (this.preBufs && this.preBufs[wanted]) {
+          var playing = false;
+          for (var pi = 0; pi < this.preVoices.length; pi++) {
+            if (this.preVoices[pi].id === wanted && this.preVoices[pi].target > 0) { playing = true; break; }
+          }
+          if (!playing) this.preStart(wanted);
+        } else if (!this.preLoading || !this.preLoading[wanted]) {
+          this.loadPre(wanted);
+        }
+      }
+      var k = 1 - Math.exp(-dt * 7.5);
+      for (var i = this.preVoices.length - 1; i >= 0; i--) {
+        var v = this.preVoices[i];
+        v.target = (v.id === wanted) ? 1 : 0;
+        v.level += (v.target - v.level) * k;
+        if (v.target === 0 && v.level < 0.002) {
+          try { v.gain.gain.value = 0.0001; } catch (e) {}
+          try { v.src.stop(); } catch (e) {}
+          try { v.src.disconnect(); v.gain.disconnect(); } catch (e) {}
+          this.preVoices.splice(i, 1);
+          continue;
+        }
+        try { v.gain.gain.value = Math.max(0.0001, Math.min(1, v.level)); } catch (e) {}
+      }
     },
 
     /* ---------------- настройки ---------------- */
@@ -215,17 +383,27 @@
       var wantedDark = this.mood === 'scary' ? 1 : 0;
       this.dark += (wantedDark - this.dark) * (1 - Math.exp(-dt * (wantedDark ? 6 : 1.3)));
       if (this.dark < 0.002) this.dark = 0;
-      this.pendingTheme = this.wantedTheme();
+      var wantedTheme = this.wantedTheme();
+      this.pendingTheme = wantedTheme;
       if (!this.ensure()) return;
+      if (this.pre) this.preUpdate(dt, wantedTheme);
       var t = this.ctx.currentTime;
       // во время страшной сцены фон не должен оказаться слишком тихим
       var gain = this.mood === 'scary' ? Math.max(this.gainScale, 0.8) : this.gainScale;
-      var wanted = (PVZ.audio.muted || this.silent) ? 0.0001 : 0.95 * gain;
-      this.bus.gain.setTargetAtTime(wanted, t, 0.25);
+      // без компрессора в лёгком режиме немного поднимаем шину, чтобы
+      // громкость музыки осталась сопоставимой с полным трактом
+      var wanted = (PVZ.audio.muted || this.silent) ? 0.0001 : 0.95 * gain * (this.lite ? 1.45 : 1);
+      // не плодим событие автоматизации на каждом кадре: на Android длинная
+      // очередь setTargetAtTime давала редкие рывки звука
+      if (this._busTarget !== wanted) {
+        this.bus.gain.setTargetAtTime(wanted, t, 0.25);
+        this._busTarget = wanted;
+      }
     },
 
     /* ---------------- сетка и такты ---------------- */
     schedule: function () {
+      if (this.pre) return;
       if (!this.ctx || this.ctx.state !== 'running') {
         if (this.ctx) this.nextBarTime = this.ctx.currentTime + 0.12;
         return;
@@ -319,8 +497,8 @@
         }
       }
 
-      // второй голос
-      if (theme.counter) {
+      // второй голос (в лёгком режиме не утяжеляем фактуру)
+      if (theme.counter && !this.lite) {
         ev = theme.counter[bar % theme.counter.length] || [];
         for (i = 0; i < ev.length; i++) {
           e = ev[i];
@@ -331,7 +509,7 @@
       }
 
       // арпеджио / аккордовые выстрелы
-      if (theme.arp && !breakdown) {
+      if (theme.arp && !breakdown && !this.lite) {
         var a = theme.arp;
         if (!a.everyBars || bar % a.everyBars === 0) {
           for (i = 0; i < a.steps.length; i++) {
@@ -348,8 +526,8 @@
       // ритм
       if (theme.drums && !breakdown) this.playDrums(theme, bar, when, sd, sw, vscale, out);
 
-      // винил в Lo-Fi
-      if (theme.vinyl) {
+      // винил в Lo-Fi (в лёгком режиме не добавляем лишний шум)
+      if (theme.vinyl && !this.lite) {
         var kk = 2 + Math.floor(U.hash(bar * 7.3) * 3);
         for (i = 0; i < kk; i++) {
           var vs = Math.floor(U.hash(bar * 3.1 + i * 5.7) * 16);
@@ -378,6 +556,7 @@
       hits(d.kick, d.kickVol == null ? 0.5 : d.kickVol, function (m, o, t, v) { m.kick(o, t, v); });
       hits(d.snare, d.snareVol == null ? 0.32 : d.snareVol, function (m, o, t, v) { m.snare(o, t, v); });
       hits(d.hat, d.hatVol == null ? 0.1 : d.hatVol, function (m, o, t, v) { m.hat(o, t, v); });
+      if (this.lite) return; // в лёгком режиме — только основа ритма, без шумовой мишуры
       hits(d.openhat, d.openhatVol == null ? 0.09 : d.openhatVol, function (m, o, t, v) { m.openhat(o, t, v); });
       hits(d.ride, d.rideVol == null ? 0.08 : d.rideVol, function (m, o, t, v) { m.ride(o, t, v); });
       hits(d.shaker, d.shakerVol == null ? 0.08 : d.shakerVol, function (m, o, t, v) { m.shaker(o, t, v); });
@@ -416,6 +595,9 @@
       opt = opt || {};
       var c = this.ctx;
       if (!c) return;
+      // в лёгком режиме резкие пилообразные/квадратные волны заменяем
+      // мягким треугольником: меньше гармоник, шума и фильтров
+      if (this.lite && (type === 'sawtooth' || type === 'square')) type = 'triangle';
       var f = this.midi(midi);
       var atk = opt.attack == null ? 0.008 : opt.attack;
       dur = Math.max(dur, atk + 0.06);
@@ -430,7 +612,11 @@
       if (opt.hold) g.gain.setValueAtTime(Math.max(0.0002, vol), when + atk + opt.hold);
       g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
       var node = o;
-      if (opt.cutoff) {
+      // в лёгком режиме синус/треугольник не фильтруем: экономия узлов,
+      // а мягкий тембр и так не нужно срезать
+      var soft = type === 'sine' || type === 'triangle';
+      var useFilter = !!opt.cutoff && !(this.lite && soft);
+      if (useFilter) {
         var filt = c.createBiquadFilter();
         filt.type = opt.filter || 'lowpass';
         filt.frequency.setValueAtTime(opt.cutoff, when);
@@ -441,7 +627,7 @@
       }
       node.connect(g);
       g.connect(out);
-      if (opt.vibrato) {
+      if (opt.vibrato && !this.lite) {
         var lfo = c.createOscillator(), lg = c.createGain();
         lfo.frequency.value = opt.vibrato;
         lg.gain.value = f * (opt.depth || 0.006);
@@ -465,23 +651,34 @@
       g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), when + atk);
       g.gain.setValueAtTime(Math.max(0.0002, vol), when + dur * 0.72);
       g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-      var filt = c.createBiquadFilter();
-      filt.type = 'lowpass';
-      filt.frequency.value = opt.cutoff || 1200;
-      filt.Q.value = 0.6;
-      var o1 = c.createOscillator(), o2 = c.createOscillator();
-      o1.type = opt.wave || 'triangle';
+      var lite = this.lite;
+      var filt = null, target;
+      var o1 = c.createOscillator();
+      var o2 = lite ? null : c.createOscillator();
+      var wave1 = opt.wave || 'triangle';
+      if (lite && (wave1 === 'sawtooth' || wave1 === 'square')) wave1 = 'triangle';
+      o1.type = wave1;
       o1.frequency.value = f;
       o1.detune.value = -5;
-      o2.type = opt.wave2 || opt.wave || 'triangle';
-      o2.frequency.value = f;
-      o2.detune.value = 7;
-      var mix = c.createGain();
-      mix.gain.value = 0.55;
-      o1.connect(filt);
-      o2.connect(mix);
-      mix.connect(filt);
-      if (opt.tremolo) {
+      if (!lite) {
+        filt = c.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.value = opt.cutoff || 1200;
+        filt.Q.value = 0.6;
+        o2.type = opt.wave2 || opt.wave || 'triangle';
+        o2.frequency.value = f;
+        o2.detune.value = 7;
+        var mix = c.createGain();
+        mix.gain.value = 0.55;
+        o2.connect(mix);
+        mix.connect(filt);
+        o1.connect(filt);
+        target = filt;
+      } else {
+        // лёгкий режим: один мягкий треугольник без фильтра и тремоло
+        target = o1;
+      }
+      if (opt.tremolo && !lite) {
         var trem = c.createGain();
         trem.gain.value = 1;
         var lfo = c.createOscillator(), lg = c.createGain();
@@ -489,17 +686,17 @@
         lg.gain.value = opt.tremDepth == null ? 0.3 : opt.tremDepth;
         lfo.connect(lg);
         lg.connect(trem.gain);
-        filt.connect(g);
+        target.connect(g);
         g.connect(trem);
         trem.connect(out);
         lfo.start(when);
         lfo.stop(when + dur + 0.06);
       } else {
-        filt.connect(g);
+        target.connect(g);
         g.connect(out);
       }
-      o1.start(when); o2.start(when);
-      o1.stop(when + dur + 0.08); o2.stop(when + dur + 0.08);
+      o1.start(when); if (o2) o2.start(when);
+      o1.stop(when + dur + 0.08); if (o2) o2.stop(when + dur + 0.08);
     },
     strings: function (out, when, dur, midi, vol, opt) {
       opt = opt || {};
@@ -519,8 +716,10 @@
         cutoffTo: Math.max(480, f * 2.1),
         q: 0.5
       });
-      this.tone(out, when, dur * 0.8, midi + 12, 'sine', vol * 0.16, { attack: 0.004 });
-      if (opt.warm) this.tone(out, when, dur, midi - 12, 'sine', vol * 0.12, { attack: 0.01 });
+      if (!this.lite) {
+        this.tone(out, when, dur * 0.8, midi + 12, 'sine', vol * 0.16, { attack: 0.004 });
+        if (opt.warm) this.tone(out, when, dur, midi - 12, 'sine', vol * 0.12, { attack: 0.01 });
+      }
     },
     rhodes: function (out, when, dur, midi, vol, opt) {
       opt = opt || {};
@@ -532,13 +731,15 @@
         q: 0.4
       });
       this.tone(out, when, dur * 0.7, midi + 12, 'triangle', vol * 0.2, { attack: 0.008 });
-      this.tone(out, when, dur * 0.5, midi + 19, 'sine', vol * 0.06, { attack: 0.01 });
+      if (!this.lite) this.tone(out, when, dur * 0.5, midi + 19, 'sine', vol * 0.06, { attack: 0.01 });
     },
     bell: function (out, when, dur, midi, vol, opt) {
       dur = Math.max(0.4, dur);
       this.tone(out, when, dur, midi, 'sine', vol, { attack: 0.004 });
-      this.tone(out, when, dur * 0.7, midi + 12, 'sine', vol * 0.22, { attack: 0.003 });
-      this.tone(out, when, Math.min(dur, 0.5), midi + 24, 'sine', vol * 0.08, { attack: 0.002 });
+      if (!this.lite) {
+        this.tone(out, when, dur * 0.7, midi + 12, 'sine', vol * 0.22, { attack: 0.003 });
+        this.tone(out, when, Math.min(dur, 0.5), midi + 24, 'sine', vol * 0.08, { attack: 0.002 });
+      }
     },
     bass: function (out, when, dur, midi, vol) {
       dur = Math.max(0.12, dur);
@@ -546,7 +747,7 @@
       this.tone(out, when, dur, midi, 'triangle', vol, {
         attack: 0.012, cutoff: Math.max(260, f * 4.5), q: 0.9, bend: 0.992
       });
-      this.tone(out, when, dur * 0.94, midi - 12, 'sine', vol * 0.5, { attack: 0.01 });
+      if (!this.lite) this.tone(out, when, dur * 0.94, midi - 12, 'sine', vol * 0.5, { attack: 0.01 });
     },
     squarebass: function (out, when, dur, midi, vol) {
       this.tone(out, when, dur, midi, 'square', vol, {
@@ -560,7 +761,7 @@
       this.tone(out, when, dur, midi, opt.wave || 'triangle', vol, {
         attack: 0.006, cutoff: Math.min(5200, f * 6), cutoffTo: Math.max(600, f * 1.8), q: 0.6
       });
-      this.tone(out, when, dur * 0.6, midi + 12, 'sine', vol * 0.14, { attack: 0.004 });
+      if (!this.lite) this.tone(out, when, dur * 0.6, midi + 12, 'sine', vol * 0.14, { attack: 0.004 });
     },
     lead: function (out, when, dur, midi, vol, opt) {
       opt = opt || {};
@@ -583,7 +784,7 @@
       opt = opt || {};
       dur = Math.max(0.6, dur);
       this.tone(out, when, dur, midi, 'sine', vol, { attack: opt.attack || 0.5 });
-      this.tone(out, when, dur, midi + 12, 'sawtooth', vol * 0.12, {
+      if (!this.lite) this.tone(out, when, dur, midi + 12, 'sawtooth', vol * 0.12, {
         attack: opt.attack || 0.7, cutoff: 130
       });
       // слышимый на телефоне «корпус» низкого дрона
@@ -599,13 +800,13 @@
       this.tone(out, when, 0.14, midi + 24, 'triangle', vol * 0.32, {
         attack: 0.003, bend: 0.72, bendDur: 0.1, cutoff: 340
       });
-      this.noiseHit(out, when, 0.06, vol * 0.18, 240, 'lowpass');
+      if (!this.lite) this.noiseHit(out, when, 0.06, vol * 0.18, 240, 'lowpass');
     },
     siren: function (out, when, dur, midi, vol) {
       var f = this.midi(midi || 62);
       var c = this.ctx;
       var o = c.createOscillator(), g = c.createGain();
-      o.type = 'sawtooth';
+      o.type = this.lite ? 'triangle' : 'sawtooth';
       o.frequency.setValueAtTime(f, when);
       o.frequency.exponentialRampToValueAtTime(f * 0.62, when + dur);
       g.gain.setValueAtTime(0.0001, when);
@@ -647,14 +848,18 @@
       this.tone(out, when, 0.3, 36, 'sine', vol, {
         attack: 0.003, bend: 0.45, bendDur: 0.18, cutoff: 220
       });
-      this.noiseHit(out, when, 0.03, vol * 0.22, 1200, 'lowpass');
+      if (!this.lite) this.noiseHit(out, when, 0.03, vol * 0.22, 1200, 'lowpass');
     },
     snare: function (out, when, vol) {
-      this.noiseHit(out, when, 0.17, vol, 1900, 'bandpass', 0.8);
+      // в лёгком режиме — только мягкие тональные удары, без белого шума
+      if (!this.lite) this.noiseHit(out, when, 0.17, vol, 1900, 'bandpass', 0.8);
+      else this.tone(out, when, 0.07, 74, 'triangle', vol * 0.16, { attack: 0.003 });
       this.tone(out, when, 0.1, 50, 'triangle', vol * 0.3, { attack: 0.002, bend: 0.7, bendDur: 0.08 });
     },
     hat: function (out, when, vol) {
-      this.noiseHit(out, when, 0.035, vol, 7800, 'highpass');
+      // в лёгком режиме «тарелка» — короткий мягкий тон вместо шума
+      if (this.lite) this.tone(out, when, 0.045, 93, 'triangle', vol * 0.55, { attack: 0.003 });
+      else this.noiseHit(out, when, 0.035, vol, 7800, 'highpass');
     },
     openhat: function (out, when, vol) {
       this.noiseHit(out, when, 0.2, vol, 7600, 'highpass');

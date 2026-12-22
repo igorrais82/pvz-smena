@@ -67,7 +67,16 @@
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       try {
-        this.ctx = new AC();
+        // На Android просим сбалансированный буфер: чуть больше запас на
+        // jank и слабые устройства, чтобы WebAudio не ловил underrun-ы.
+        var android = false;
+        try { android = /Android/i.test((navigator && navigator.userAgent) || ''); } catch (e) {}
+        if (android) {
+          // 60 мс запаса: для музыки и коротких звуков интерфейса это
+          // незаметно, зато сглаживает кратковременные просадки Android
+          try { this.ctx = new AC({ latencyHint: 0.06 }); }
+          catch (e) { this.ctx = new AC(); }
+        } else this.ctx = new AC();
         this.master = this.ctx.createGain();
         this.master.gain.value = 0.42;
         this.master.connect(this.ctx.destination);
