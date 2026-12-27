@@ -1589,9 +1589,11 @@
     // лента сообщений: показываем хвост, который помещается
     var msgs = chatThread(withId);
     var maxW = R.thread.w - 76;
-    var heights = msgs.map(function (m) {
-      var lines = U.wrapLines(ctx, m.text, maxW - 24, 10.5, 600);
-      return Math.max(32, 20 + lines.length * 14);
+    var msgLines = msgs.map(function (m) {
+      return U.wrapLines(ctx, m.text, maxW - 24, 10.5, 600);
+    });
+    var heights = msgLines.map(function (lines) {
+      return Math.max(32, 20 + Math.min(4, lines.length) * 14);
     });
     var totalH = heights.reduce(function (a, h) { return a + h + 6; }, 0);
     var first = 0;
@@ -1609,7 +1611,10 @@
         yy += 14;
       }
       var mine = m.from === 'me';
-      var lines = U.wrapLines(ctx, m.text, maxW - 24, 10.5, 600);
+      var lines = msgLines[mi].slice(0, 4);
+      if (msgLines[mi].length > 4) {
+        lines[3] = lines[3].replace(/\s+\S*$/, '') + '…';
+      }
       var bh = heights[mi];
       var textW = lines.reduce(function (mx, l) { return Math.max(mx, art.txtW(ctx, l, 10.5, 600)); }, 0);
       var bw = Math.min(maxW, Math.max(86, textW + 24));

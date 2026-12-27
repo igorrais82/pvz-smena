@@ -1810,9 +1810,9 @@
           { label: 'Вызвать скорую из ноутбука', hint: '103', cb: function () { openThreatPhone(); } },
           {
             label: 'Усадить и дать воды', hint: '−6 сек · риск', cb: function () {
-              if (st.threat) st.threat.t = Math.max(0, st.threat.t - 0);
+              if (st.threat) st.threat.t = Math.min(st.threat.limit, st.threat.t + 6);
               PVZ.state.addRating(0.02);
-              msg('Ему немного легче, но нужен врач. Вызовите скорую.', 'info');
+              msg('Ему немного легче, но нужен врач. Вызовите скорую — времени на 6 секунд меньше.', 'info');
             }
           },
           { label: 'Не вмешиваться', hint: '−репутация, если не успеют', cb: function () { msg('Он остался один. Скорая ещё не вызвана!', 'bad'); } }
@@ -2540,7 +2540,7 @@
             c.castNew = true;
             PVZ.cast.markMet(ch.id, st.day);
             st.stats.referred++;
-            msg('По рекомендации от ' + referredBy + ' зашёл(ла) ' + ch.name + '.', 'good');
+            msg('По рекомендации от ' + referredBy + ' пришёл новый покупатель: ' + ch.name + '.', 'good');
           } else if (c.castNew) {
             msg('Новое лицо: ' + ch.name + ' — ' + ch.role + '. Подойдёт к стойке и ' + (ch.female ? 'сама' : 'сам') + ' заговорит.', 'info');
           } else if (ch.align === 'bad' && U.chance(0.55)) {
@@ -4340,7 +4340,7 @@
       st.phone = null;
       st.qte = null;
       st.dlg = null;
-      failRun('Полиция арестовала вас за торговлю краденым с чёрного рынка');
+      failRun('Полиция арестовала вас за торговлю краденым с чёрного рынка', 'arrest');
     }
 
     function arrestCrowd() {
@@ -4999,7 +4999,7 @@
       var extra = '';
       if (fin.number) {
         extra = ' Кстати, вот мой номер — записывайте: ' + ch.name + ' теперь есть в «Мессенджере».';
-        msg(ch.name + ' оставил(а) свой номер телефона. Контакт появился в «Мессенджере».', 'good');
+        msg(ch.name + (ch.female ? ' оставила' : ' оставил') + ' свой номер телефона. Контакт появился в «Мессенджере».', 'good');
         PVZ.audio.level();
       }
       if (fin.referral) {
@@ -5138,7 +5138,7 @@
         d.npcSpawnDay[npc.id] = st.day;
         PVZ.state.save();
       }
-      msg(npc.name + ' зашёл поговорить: «' + (beat ? beat.title : 'по делу') + '». Нажмите на него у стойки.', 'info');
+      msg(npc.name + ((npc.person && npc.person.female) ? ' зашла' : ' зашёл') + ' поговорить: «' + (beat ? beat.title : 'по делу') + '». Нажмите на него у стойки.', 'info');
     }
 
     function openNpcDialog(c) {
@@ -5169,7 +5169,7 @@
             if (!beat.idle) PVZ.talks.markBeat(npc.id, beat.id);
             if (ch.unlock) {
               PVZ.talks.unlockContact(npc.id);
-              msg((ch.note || (npc.name + (npc.female ? ' оставила' : ' оставил') + ' номер телефона.')) + ' Контакт есть в «Мессенджере».', 'good');
+              msg((ch.note || (npc.name + ((npc.person && npc.person.female) ? ' оставила' : ' оставил') + ' номер телефона.')) + ' Контакт есть в «Мессенджере».', 'good');
             } else if (ch.note) {
               msg(ch.note, 'good');
             }
@@ -5191,7 +5191,9 @@
     /* Сюжетный гость уходит без оценки и без отзыва: он приходил не за посылкой */
     function leaveNpc(c) {
       if (!c) return;
-      c.bubble = U.pick(['Спасибо. Я ещё зайду.', 'Понял. Держитесь.', 'Хорошо. Не пропадайте.']);
+      c.bubble = U.pick(c.female
+        ? ['Спасибо. Я ещё зайду.', 'Поняла. Держитесь.', 'Хорошо. Не пропадайте.']
+        : ['Спасибо. Я ещё зайду.', 'Понял. Держитесь.', 'Хорошо. Не пропадайте.']);
       c.bubbleAlpha = 1;
       c.reviewed = true;
       c.state = 'leaving';
@@ -6582,7 +6584,7 @@
     }
 
     /* Забег проигран: пункт закрывают */
-    function failRun(reason) {
+    function failRun(reason, code) {
       if (st.over) return false;
       st.over = true;
       var d = PVZ.state.data;
@@ -6596,6 +6598,7 @@
       }
       d.finale = {
         kind: 'fail',
+        code: code || 'fail',
         reason: reason,
         day: st.day,
         rating: d.rating,
@@ -6618,7 +6621,7 @@
       var failAt = PVZ.state.ratingFail();
       var warnAt = PVZ.state.ratingWarn();
       if (rating <= failAt) {
-        return failRun('Рейтинг упал до ' + rating.toFixed(2) + ' из 5,00');
+        return failRun('Рейтинг упал до ' + rating.toFixed(2) + ' из 5,00', 'rating');
       }
       if (rating < warnAt && !st.warned) {
         st.warned = true;
@@ -6654,7 +6657,7 @@
 
       // смена провалена по рейтингу — пункт закрывают вместо отчёта
       if (PVZ.state.data.rating <= PVZ.state.ratingFail()) {
-        failRun('Рейтинг ПВЗ упал до ' + PVZ.state.data.rating.toFixed(2) + ' из 5,00');
+        failRun('Рейтинг ПВЗ упал до ' + PVZ.state.data.rating.toFixed(2) + ' из 5,00', 'rating');
         return;
       }
 
@@ -6730,7 +6733,7 @@
 
       if (endless) {
         if (rent && rent.evicted) {
-          failRun('Арендодатель выселил: три смены подряд не оплачена аренда. Долг — ' + U.fmtMoney(rent.unpaid) + '.');
+          failRun('Арендодатель выселил: аренда не оплачена три смены подряд. Долг — ' + U.fmtMoney(rent.unpaid) + '.', 'evict');
           return;
         }
         PVZ.game.goto(PVZ.scenes.report(makeReport(null)));
@@ -9019,9 +9022,9 @@
         rows.push(['Грязь', data.mafiaStats.dirt + '%']);
         if (data.mafiaStats.proof) rows.push(['Улик собрано', data.mafiaStats.proof + ' / 3']);
       }
-      // если строк много — поджимаем шаг, чтобы блок не наехал на рейтинг
-      var rowGap = rows.length > 8 ? 26 : 34;
-      var rowY = rows.length > 8 ? 186 : 196;
+      // если строк много — поджимаем шаг, чтобы блок не наехал на рейтинг и вердикт
+      var rowGap = rows.length > 11 ? 24 : rows.length > 8 ? 26 : 34;
+      var rowY = rows.length > 11 ? 182 : rows.length > 8 ? 186 : 196;
       rows.forEach(function (r, i) {
         var y = rowY + i * rowGap;
         art.txt(ctx, r[0], 700, y, 15, 'rgba(255,240,220,0.65)', 600);
@@ -9229,9 +9232,21 @@
       dark: true, r: 18, step: 24, margin: false, torn: false, tape: false,
       shadow: 18, seed: 6.6, border: 'rgba(255,140,110,0.28)'
     });
-      art.txt(ctx, data.kind === 'fire' ? 'ПВЗ СГОРЕЛ' : 'ПУНКТ ЗАКРЫТ', 640, 120, data.kind === 'fire' ? 46 : 50, '#ff8f6b', 900, 'center');
-      art.txt(ctx, data.reason || 'Рейтинг ПВЗ упал ниже допустимого', 640, 160, 17, 'rgba(255,214,196,0.85)', 600, 'center');
-      art.txt(ctx, 'День ' + (data.day || 1) + ' · ' + PVZ.state.title(), 640, 194, 13, 'rgba(255,190,170,0.55)', 600, 'center');
+      art.txt(ctx, data.kind === 'fire' ? 'ПВЗ СГОРЕЛ' : 'ПУНКТ ЗАКРЫТ', 640, 118, data.kind === 'fire' ? 46 : 50, '#ff8f6b', 900, 'center');
+      // Причину переносим: длинная строка выселения не влезает в плашку целиком.
+      var reasonText = data.reason || 'Рейтинг ПВЗ упал ниже допустимого';
+      var rSize = 16;
+      var rLines = U.wrapLines(ctx, reasonText, 560, rSize, 600);
+      while (rLines.length > 3 && rSize > 12) {
+        rSize -= 1;
+        rLines = U.wrapLines(ctx, reasonText, 560, rSize, 600);
+      }
+      rLines = rLines.slice(0, 3);
+      var rY = rLines.length >= 3 ? 150 : rLines.length === 2 ? 158 : 168;
+      rLines.forEach(function (ln, i) {
+        art.txt(ctx, ln, 640, rY + i * 19, rSize, 'rgba(255,214,196,0.85)', 600, 'center');
+      });
+      art.txt(ctx, 'День ' + (data.day || 1) + ' · ' + PVZ.state.title(), 640, 206, 13, 'rgba(255,190,170,0.55)', 600, 'center');
 
       art.paper(ctx, 300, 232, 680, 300, {
       dark: true, r: 20, step: 24, margin: false, torn: false, tape: false,
@@ -9296,23 +9311,31 @@
     var btns = [];
     var res = PVZ.state.result();
     var ending = res.ending || null;
+    // Звание сети раньше было в недостижимой ветке else-if: ending от мафии есть всегда.
+    // Теперь оценка работы показывается отдельной строкой над концовкой.
+    var quality, qualityColor, qualityLine;
+    if (res.topTier) {
+      quality = 'ФЛАГМАН СЕТИ';
+      qualityColor = '#ffd479';
+      qualityLine = 'Пункт ' + PVZ.state.title() + ' — образец сервиса: рейтинг и выручка выше плана.';
+    } else if (res.rating >= 3.8) {
+      quality = 'РОВНАЯ РАБОТА';
+      qualityColor = '#8fe0a8';
+      qualityLine = 'Десять смен без провалов — так держать.';
+    } else {
+      quality = 'ДОТЯНУЛИ ДО КОНЦА';
+      qualityColor = '#ffb07a';
+      qualityLine = 'Пункт выжил, но рейтинг оставляет желать лучшего.';
+    }
     var grade, gradeColor, gradeLine;
     if (ending) {
       grade = ending.title;
       gradeColor = ending.color;
       gradeLine = ending.epilogue || ending.line;
-    } else if (res.topTier) {
-      grade = 'ФЛАГМАН СЕТИ';
-      gradeColor = '#ffd479';
-      gradeLine = 'Пункт ' + PVZ.state.title() + ' — образец сервиса: рейтинг и выручка выше плана.';
-    } else if (res.rating >= 3.8) {
-      grade = 'РОВНАЯ РАБОТА';
-      gradeColor = '#8fe0a8';
-      gradeLine = 'Десять смен без провалов — так держать.';
     } else {
-      grade = 'ДОТЯНУЛИ ДО КОНЦА';
-      gradeColor = '#ffb07a';
-      gradeLine = 'Пункт выжил, но рейтинг оставляет желать лучшего.';
+      grade = quality;
+      gradeColor = qualityColor;
+      gradeLine = qualityLine;
     }
 
     scene.enter = function () {
@@ -9349,7 +9372,9 @@
       shadow: 18, seed: 7.3, border: 'rgba(255,220,180,0.22)'
     });
       art.txt(ctx, 'ЗАБЕГ ПРОЙДЕН', 640, 120, 44, '#ffd8a8', 900, 'center');
-      art.txt(ctx, '10 смен · ' + PVZ.state.title(), 640, 150, 15, 'rgba(255,240,220,0.6)', 600, 'center');
+      art.txt(ctx, '10 смен · ' + PVZ.state.title(), 640, 149, 15, 'rgba(255,240,220,0.6)', 600, 'center');
+      var qFit = art.fitTxt(ctx, 'Оценка работы: ' + quality, 560, 14, 800, 11);
+      art.txt(ctx, qFit.text, 640, 172, qFit.size, qualityColor, 800, 'center');
 
       art.paper(ctx, 300, 196, 680, 356, {
       dark: true, r: 20, step: 24, margin: false, torn: false, tape: false,
@@ -9378,9 +9403,6 @@
       art.txt(ctx, 'Доверие Босса: ' + (mf.trust > 0 ? '+' : '') + (mf.trust || 0) +
         ' · грязь: ' + (mf.dirt || 0) + '% · улики: ' + (mf.proof || 0) + '/3', 640, 542, 12,
         (mf.dirt || 0) > 60 ? '#ffb59d' : 'rgba(255,240,220,0.55)', 600, 'center');
-      if (res.freed && !ending) {
-        art.txt(ctx, 'Долг закрыт — вы больше никому не должны.', 640, 566, 13, '#8fe0a8', 700, 'center');
-      }
 
       btns.forEach(function (b) {
         var hov = U.hit(b.rect, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
@@ -10280,7 +10302,7 @@
       }
       btns.push({ id: 'new', rect: { x: 440, y: y, w: 400, h: 52 }, label: hasShift ? 'Новая смена' : (data && data.over ? 'Новый забег' : 'Начать смену'), primary: !hasShift });
       y += 60;
-      btns.push({ id: 'endless', rect: { x: 440, y: y, w: 400, h: 46 }, label: '∞  Бесконечный режим' });
+      btns.push({ id: 'endless', rect: { x: 440, y: y, w: 400, h: 46 }, label: '∞ Бесконечный режим' });
       y += 54;
       if (data && data.finale) {
         btns.push({ id: 'results', rect: { x: 440, y: y, w: 400, h: 42 }, label: data.over ? 'Что случилось?' : 'Итоги забега' });
@@ -10383,9 +10405,21 @@
           ' · рекорд ' + ((data.endlessBest && data.endlessBest.day) || 0) + ' смен', 640, 330, art.compact ? 17 : 13, '#ffd479', 600, 'center');
       } else if (data) {
         if (data.over) {
-          art.txt(ctx, (data.finale && data.finale.kind === 'fire')
-            ? 'ПВЗ сгорел: вы не успели вызвать пожарных. Начните новый забег.'
-            : 'Пункт закрыт: рейтинг упал ниже ' + PVZ.state.ratingFail().toFixed(1) + '. Начните новый забег.', 640, 330, art.compact ? 18 : 14, '#ffb59d', 700, 'center');
+          var fin = data.finale || {};
+          var overText;
+          if (fin.kind === 'fire') {
+            overText = 'ПВЗ сгорел: вы не успели вызвать пожарных. Начните новый забег.';
+          } else {
+            var oc = fin.code || (/Полиция/.test(fin.reason || '') ? 'arrest'
+              : /Арендодатель/.test(fin.reason || '') ? 'evict'
+                : /Рейтинг/.test(fin.reason || '') ? 'rating' : 'fail');
+            if (oc === 'arrest') overText = 'Пункт закрыт: полиция арестовала вас за чёрный рынок. Начните новый забег.';
+            else if (oc === 'evict') overText = 'Пункт закрыт: арендодатель выселил за долги по аренде. Начните новый забег.';
+            else if (oc === 'rating') overText = 'Пункт закрыт: ' + (fin.reason || ('рейтинг упал ниже ' + PVZ.state.ratingFail().toFixed(2))) + '. Начните новый забег.';
+            else overText = 'Пункт закрыт. Начните новый забег.';
+          }
+          var overFit = art.fitTxt(ctx, overText, 1140, art.compact ? 18 : 14, 700, 11);
+          art.txt(ctx, overFit.text, 640, 330, overFit.size, '#ffb59d', 700, 'center');
         } else if (data.won) {
           art.txt(ctx, 'Забег пройден: ' + PVZ.balance.WIN_DAY + ' смен позади. Рейтинг ' + data.rating.toFixed(2) + ' · долг ' + U.fmtMoney(data.debt || 0) + '.', 640, 330, art.compact ? 18 : 14, '#8fe0a8', 700, 'center');
         } else {

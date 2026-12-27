@@ -748,6 +748,15 @@ PVZ.game.trans = null;
 PVZ.game.setScene(finScene);
 step(finScene, 4);
 
+// путь «свой человек»: Босс закрывает долг, как и обещает в сцене предложения
+PVZ.state.newGame();
+silenceStories();
+PVZ.state.data.debt = 5000;
+PVZ.sys.mafiaStoryApply('offer', 0);
+check('путь «свой человек» закрывает долг', PVZ.state.data.debt === 0 && PVZ.state.data.freed === true,
+  'debt=' + PVZ.state.data.debt + ' freed=' + PVZ.state.data.freed);
+check('концовка после сделки с Боссом', PVZ.sys.mafiaEnding().id === 'family', PVZ.sys.mafiaEnding().id);
+
 // --- событие дня через отладочный вход: правило реально применяется
 PVZ.state.newGame();
 silenceStories();
@@ -974,7 +983,8 @@ check('новые характеры покупателей на месте', ['
 check('речь покупателя подстраивается под пол',
   PVZ.sys.genderText('Я подумал и сказал.', true) === 'Я подумала и сказала.' &&
   PVZ.sys.genderText('Я подумала и сказала.', false) === 'Я подумал и сказал.' &&
-  PVZ.sys.genderText('Я сам открыл!', true) === 'Я сама открыла!',
+  PVZ.sys.genderText('Я сам открыл!', true) === 'Я сама открыла!' &&
+  PVZ.sys.genderText('Я слышал и видел.', true) === 'Я слышала и видела.',
   PVZ.sys.genderText('Я подумал и сказал.', true));
 
 const castScene = PVZ.scenes.shift({ day: 3, phase: 'day' });
