@@ -755,7 +755,6 @@
     // Варианты — бумажные полоски из той же тетради.
     var n = this.choices.length;
     for (var i = 0; i < n; i++) {
-      var lsize = compact ? 16 : 17;
       var r = this.choiceRects[i];
       var appear = U.clamp((this.tt - (0.12 + i * 0.06)) * 5, 0, 1);
       if (appear <= 0.01) continue;
@@ -772,22 +771,30 @@
       });
       art.strokeRR(ctx, rx, r.y, r.w, r.h, 7,
         hover ? '#d97b2f' : 'rgba(120,95,70,0.36)', hover ? 2 : 1.2);
-      // текст варианта: до двух строк, без подсказок и номеров
+      // текст варианта: подбираем кегль и число строк под высоту кнопки
       var risks = choiceRisks(c);
-      var riskW = risks.length ? (compact ? 74 : 100) : 0;
-      var labelW = r.w - (compact ? 44 : 62) - riskW;
-      var labelLines = U.wrapLines(ctx, c.label, labelW, lsize, 700);
-      if (labelLines.length > 2) {
-        lsize = compact ? 15 : 15;
+      var textX = compact ? 22 : 42;
+      var labelW = r.w - textX - (risks.length
+        ? (compact ? 74 : 102)
+        : (compact ? 22 : 28));
+      var lsize = compact ? 16 : 17;
+      var minSize = compact ? 11 : 13;
+      var labelLines, lh, maxLines;
+      while (true) {
         labelLines = U.wrapLines(ctx, c.label, labelW, lsize, 700);
-        if (labelLines.length > 2) {
-          labelLines = [art.fitTxt(ctx, c.label, labelW, lsize, 700, 10).text];
-        }
+        lh = lsize + (compact ? 4 : 3);
+        maxLines = Math.max(1, Math.floor((r.h - (compact ? 8 : 10)) / lh));
+        if (labelLines.length <= maxLines || lsize <= minSize) break;
+        lsize -= 1;
       }
-      var lh = lsize + (compact ? 4 : 3);
+      if (labelLines.length > maxLines) {
+        var tail = labelLines.slice(maxLines - 1).join(' ');
+        labelLines = labelLines.slice(0, maxLines - 1);
+        labelLines.push(art.fitTxt(ctx, tail, labelW, lsize, 700, Math.max(8, lsize - 2)).text);
+      }
       var y0 = r.y + (r.h - labelLines.length * lh) / 2 + lsize * 0.82;
       labelLines.forEach(function (ln, li) {
-        art.txt(ctx, ln, rx + (compact ? 22 : 42), y0 + li * lh, lsize, hover ? '#7a3b2e' : '#2f3a45', 700);
+        art.txt(ctx, ln, rx + textX, y0 + li * lh, lsize, hover ? '#7a3b2e' : '#2f3a45', 700);
       });
       // понятные иконки последствий: время / деньги / рейтинг / риск
       if (risks.length) {
@@ -2106,7 +2113,7 @@
   var BOSS = {
     skin: 1, hair: '#161412', style: 'short', shirt: '#f1e8d9', pants: '#191920',
     coat: '#8e2440', hat: 'fedora', hatColor: '#8e2440', tie: '#141014',
-    stubble: true, scar: true, cigar: true, evil: true,
+    stubble: true, scar: true, evil: true,
     expr: 'angry', build: 1.3, headScale: 0.92
   };
   var COP = { skin: 1, hair: '#2a2420', style: 'short', shirt: '#3c5a7a', pants: '#22303f', coat: '#2a3a4a', expr: 'neutral' };

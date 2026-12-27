@@ -1148,7 +1148,7 @@
       var now = dayN === today;
       toneCard(ctx, r, now ? 'rgba(242,153,74,0.18)' : past ? 'rgba(90,168,119,0.10)' : 'rgba(255,255,255,0.04)',
         now ? 'rgba(242,153,74,0.7)' : past ? 'rgba(90,168,119,0.28)' : 'rgba(255,255,255,0.08)');
-      art.txt(ctx, 'ДЕНЬ', r.x + 12, r.y + 20, 8.5, 'rgba(200,235,225,0.45)', 800);
+      art.txt(ctx, 'ДЕНЬ', r.x + 12, r.y + 20, 9.5, 'rgba(200,235,225,0.45)', 800);
       art.txt(ctx, String(dayN), r.x + 12, r.y + 54, 28, now ? '#ffd479' : past ? '#9fe0b0' : '#eafff8', 900);
       if (now) pill(ctx, r.x + 12, r.y + 62, 'СЕГОДНЯ', 'rgba(242,153,74,0.9)', '#2a1a10');
       else if (past) pill(ctx, r.x + 12, r.y + 62, 'СМЕНА СДАНА', 'rgba(90,168,119,0.22)', '#9fe0b0');
@@ -1168,7 +1168,7 @@
       ];
       stats.forEach(function (s, si) {
         var sx = b.x + 18 + si * (b.w - 36) / 4;
-        art.txt(ctx, s[0], sx, sy + 22, 8.5, 'rgba(200,235,225,0.45)', 800);
+        art.txt(ctx, s[0], sx, sy + 22, 9.5, 'rgba(200,235,225,0.45)', 800);
         art.txt(ctx, s[1], sx, sy + 44, 14, '#fff3e2', 800);
       });
     }
@@ -1197,7 +1197,7 @@
     for (var ci = 1; ci < 4; ci++) { ctx.beginPath(); ctx.moveTo(card.x + card.w - 90, card.y + 92 + ci * 10); ctx.lineTo(card.x + card.w - 36, card.y + 92 + ci * 10); ctx.stroke(); }
     art.txt(ctx, PVZ.state.title(), card.x + 22, card.y + card.h - 54, 13, 'rgba(220,250,238,0.8)', 700);
     art.txt(ctx, PVZ.state.address(), card.x + 22, card.y + card.h - 34, 10, 'rgba(180,240,220,0.45)', 600);
-    art.txt(ctx, 'ВЛАДЕЛЕЦ КАРТЫ', card.x + card.w - 22, card.y + card.h - 54, 8, 'rgba(180,240,220,0.45)', 800, 'right');
+    art.txt(ctx, 'ВЛАДЕЛЕЦ КАРТЫ', card.x + card.w - 22, card.y + card.h - 54, 9.5, 'rgba(180,240,220,0.45)', 800, 'right');
 
     var right = { x: card.x + card.w + 14, y: b.y, w: b.w - card.w - 14, h: b.h };
     var target = endless ? ((d.rent && d.rent.unpaid) || 0) : (d.debt || 0);
@@ -1397,7 +1397,7 @@
       art.strokeRR(ctx, r.x, r.y, r.w, r.h, 10, i === cam ? 'rgba(120,240,190,0.8)' : 'rgba(255,255,255,0.1)', i === cam ? 2 : 1);
       art.fillRR(ctx, r.x + 10, r.y + 7, 8, 8, 4, i === 0 ? '#e4572e' : 'rgba(120,240,190,0.6)');
       art.txt(ctx, names[i], r.x + 24, r.y + 17, 10, '#eafff8', 800);
-      art.txt(ctx, 'CAM ' + (i + 1) + ' · LIVE', r.x + r.w - 10, r.y + 17, 8.5, 'rgba(180,240,210,0.55)', 700, 'right');
+      art.txt(ctx, 'CAM ' + (i + 1) + ' · LIVE', r.x + r.w - 10, r.y + 17, 9.5, 'rgba(180,240,210,0.55)', 700, 'right');
       if (i === cam) art.txt(ctx, '●', r.x + r.w - 52, r.y + 17, 9, '#ff6a4a', 700);
     }
     art.txt(ctx, 'Тап по камере — крупный план · ' + U.fmtTime(st.clock || 0) + ' · запись идёт', b.x, b.y + b.h - 10, 9.5, 'rgba(200,235,225,0.45)', 600);
@@ -1447,7 +1447,7 @@
     }
     marker(420, 190, '#f2994a', '▣', PVZ.state.title(), 'ваш пункт');
     marker(120, 90, '#5aa877', '▤', 'Склад', '3 км');
-    marker(700, 240, 'rgba(228,87,46,0.95)', '♠', 'Старый завод', 'офис мафии');
+    marker(695, 165, 'rgba(228,87,46,0.95)', '♠', 'Старый завод', 'офис мафии');
     marker(300, 320, '#7fb4ea', '⌂', 'Дом', '25 минут');
     // компас
     art.txt(ctx, 'N', b.x + b.w - 34, b.y + 34, 13, 'rgba(220,240,230,0.7)', 800, 'center');
@@ -1456,13 +1456,13 @@
     ctx.beginPath(); ctx.moveTo(b.x + b.w - 34, b.y + 40); ctx.lineTo(b.x + b.w - 39, b.y + 48); ctx.lineTo(b.x + b.w - 29, b.y + 48); ctx.closePath(); ctx.fillStyle = 'rgba(220,240,230,0.5)'; ctx.fill();
     ctx.restore();
     // легенда
-    var lg = { x: b.x + b.w - 214, y: b.y + b.h - 92, w: 198, h: 76 };
+    var lg = { x: b.x + b.w - 214, y: b.y + b.h - 102, w: 198, h: 86 };
     art.fillRR(ctx, lg.x, lg.y, lg.w, lg.h, 10, 'rgba(10,16,14,0.75)');
-    art.txt(ctx, 'ЛЕГЕНДА', lg.x + 12, lg.y + 18, 8.5, 'rgba(200,235,225,0.5)', 800);
+    art.txt(ctx, 'ЛЕГЕНДА', lg.x + 12, lg.y + 18, 9.5, 'rgba(200,235,225,0.5)', 800);
     [['#f2994a', 'ПВЗ'], ['#5aa877', 'поставщик'], ['#e4572e', 'мафия'], ['#7fb4ea', 'дом']].forEach(function (it, i) {
-      var yy = lg.y + 32 + i * 12;
+      var yy = lg.y + 33 + i * 13.5;
       art.fillRR(ctx, lg.x + 12, yy, 8, 8, 2, it[0]);
-      art.txt(ctx, it[1], lg.x + 26, yy + 8, 8.5, 'rgba(220,240,230,0.6)', 600);
+      art.txt(ctx, it[1], lg.x + 26, yy + 8, 9.5, 'rgba(220,240,230,0.6)', 600);
     });
     art.txt(ctx, 'Esc — на рабочий стол · ✕ — закрыть ноутбук', win.x + win.w / 2, win.y + win.h - 12, 10, 'rgba(200,235,225,0.4)', 600, 'center');
   }
@@ -1483,17 +1483,25 @@
     return list.length ? list[0].id : 'artem';
   }
 
-  function chatLayout(win, withId) {
+  function chatLayout(win, withId, page) {
     var b = screenBox(win);
     var left = { x: b.x, y: b.y, w: 228, h: b.h };
     var contacts = chatContacts();
     // контактов может стать много (постоянные покупатели дают номера):
-    // сжимаем строки, чтобы список целиком помещался в левую колонку
-    var rowsAvail = Math.max(120, b.h - 32);
-    var rowH = Math.min(47, Math.max(22, Math.floor(rowsAvail / Math.max(1, contacts.length))));
-    var rows = contacts.map(function (c, i) {
-      return { x: left.x, y: left.y + 26 + i * rowH, w: left.w, h: Math.max(18, rowH - 4), id: c.id };
+    // фиксированная высокая строка и страницы, чтобы список не вылезал
+    // за пределы левой колонки мессенджера
+    var headerH = 30, rowH = 40;
+    var listH = b.h - headerH - 4;
+    var pageSize = Math.max(1, Math.floor((listH + 4) / rowH));
+    var pages = Math.max(1, Math.ceil(contacts.length / pageSize));
+    var pg = Math.max(0, Math.min(pages - 1, Math.floor(Number(page) || 0)));
+    var start = pg * pageSize;
+    var visible = contacts.slice(start, start + pageSize);
+    var rows = visible.map(function (c, i) {
+      return { x: left.x, y: left.y + headerH + i * rowH, w: left.w, h: rowH - 4, id: c.id, contact: c };
     });
+    var prevPage = { x: left.x + left.w - 64, y: left.y + 4, w: 18, h: 18 };
+    var nextPage = { x: left.x + left.w - 22, y: left.y + 4, w: 18, h: 18 };
     var right = { x: b.x + 240, y: b.y, w: b.w - 240, h: b.h };
     var d = PVZ.state.data || {};
     var replies = (PVZ.talks && PVZ.talks.repliesFor) ? PVZ.talks.repliesFor(withId, d) : [];
@@ -1503,7 +1511,11 @@
       return { x: right.x + 10, y: right.y + right.h - blockH + 20 + i * (optH + gap), w: right.w - 20, h: optH, index: i };
     });
     var thread = { x: right.x + 8, y: right.y + 50, w: right.w - 16, h: right.h - 50 - blockH - 6 };
-    return { b: b, left: left, rows: rows, right: right, thread: thread, replies: replies, opts: opts, contacts: contacts };
+    return {
+      b: b, left: left, rows: rows, contacts: contacts, visible: visible,
+      page: pg, pages: pages, pageSize: pageSize, prevPage: prevPage, nextPage: nextPage,
+      right: right, thread: thread, replies: replies, opts: opts
+    };
   }
   apps.chatLayout = chatLayout;
 
@@ -1520,17 +1532,28 @@
     var b = screenShell(ctx, app, win, 'живая переписка');
     // при открытии переписки досыпаем новые сообщения этого дня
     if (PVZ.talks && PVZ.talks.ensureThread) PVZ.talks.ensureThread(withId);
-    var R = chatLayout(win, withId);
+    var L = env && env.laptop;
+    var R = chatLayout(win, withId, L ? L.chatPage : 0);
+    if (L) L.chatPage = R.page;
     var d = PVZ.state.data || {};
     var unread = (PVZ.talks && PVZ.talks.pendingCount) ? PVZ.talks.pendingCount(d) : 0;
 
-    // левая колонка: контакты
+    // левая колонка: контакты (постранично, чтобы длинный список не вылезал)
     art.fillRR(ctx, R.left.x, R.left.y, R.left.w, R.left.h, 12, 'rgba(255,255,255,0.035)');
-    art.txt(ctx, 'КОНТАКТЫ', R.left.x + 12, R.left.y + 18, 9, 'rgba(200,235,225,0.5)', 800);
+    art.txt(ctx, 'КОНТАКТЫ', R.left.x + 12, R.left.y + 18, 9.5, 'rgba(200,235,225,0.5)', 800);
     if (unread) {
-      art.txt(ctx, String(unread), R.left.x + R.left.w - 14, R.left.y + 18, 10, '#ffb0a0', 800, 'right');
+      var unreadX = R.left.x + 12 + art.txtW(ctx, 'КОНТАКТЫ', 9.5, 800) + 8;
+      art.txt(ctx, '● ' + unread, unreadX, R.left.y + 18, 9.5, '#ffb0a0', 800);
     }
-    R.contacts.forEach(function (c, i) {
+    if (R.pages > 1) {
+      var canPrev = R.page > 0, canNext = R.page < R.pages - 1;
+      art.fillRR(ctx, R.prevPage.x, R.prevPage.y, R.prevPage.w, R.prevPage.h, 5, canPrev ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.035)');
+      art.fillRR(ctx, R.nextPage.x, R.nextPage.y, R.nextPage.w, R.nextPage.h, 5, canNext ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.035)');
+      art.txt(ctx, '◀', R.prevPage.x + R.prevPage.w / 2, R.prevPage.y + 13, 9.5, canPrev ? '#dce9ff' : 'rgba(220,235,255,0.25)', 700, 'center');
+      art.txt(ctx, '▶', R.nextPage.x + R.nextPage.w / 2, R.nextPage.y + 13, 9.5, canNext ? '#dce9ff' : 'rgba(220,235,255,0.25)', 700, 'center');
+      art.txt(ctx, (R.page + 1) + '/' + R.pages, R.left.x + R.left.w - 34, R.left.y + 17, 9.5, 'rgba(220,235,255,0.65)', 700, 'center');
+    }
+    R.visible.forEach(function (c, i) {
       var r = R.rows[i], on = c.id === withId;
       toneCard(ctx, r, on ? 'rgba(91,127,208,0.22)' : 'rgba(255,255,255,0.03)', on ? 'rgba(120,170,240,0.6)' : 'rgba(255,255,255,0.07)');
       var rh = r.h;
@@ -1542,10 +1565,8 @@
       var fitName = art.fitTxt(ctx, c.name, r.w - (av + 24), nameSize, 700, 7);
       var nameY = rh >= 30 ? r.y + rh * 0.42 : r.y + rh / 2 + 3;
       art.txt(ctx, fitName.text, nameX, nameY, fitName.size, '#eafff8', 700);
-      if (rh >= 30) {
-        var fitNote = art.fitTxt(ctx, c.note, r.w - (av + 24), 8.5, 600, 7);
-        art.txt(ctx, fitNote.text, nameX, r.y + rh * 0.76, fitNote.size, 'rgba(200,235,225,0.45)', 600);
-      }
+      var fitNote = art.fitTxt(ctx, c.note, r.w - (av + 24), 8.5, 600, 7);
+      art.txt(ctx, fitNote.text, nameX, r.y + rh * 0.76, fitNote.size, 'rgba(200,235,225,0.45)', 600);
       if (PVZ.talks && PVZ.talks.pendingNode && PVZ.talks.pendingNode(c.id, d)) {
         art.fillRR(ctx, r.x + r.w - 18, r.y + rh / 2 - 4, 8, 8, 4, '#ff8a6a');
       }
@@ -1560,7 +1581,7 @@
     art.txt(ctx, cur.initial || cur.name[0], right.x + 24, right.y + 28, 12, '#fff', 900, 'center');
     var nameFit = art.fitTxt(ctx, cur.name, right.w - 220, 13, 800, 10);
     art.txt(ctx, nameFit.text, right.x + 46, right.y + 21, nameFit.size, '#eafff8', 800);
-    art.txt(ctx, 'в сети · ' + cur.note, right.x + 46, right.y + 35, 8.5, 'rgba(160,220,200,0.55)', 600);
+    art.txt(ctx, 'в сети · ' + cur.note, right.x + 46, right.y + 35, 9.5, 'rgba(160,220,200,0.55)', 600);
     if (PVZ.talks && PVZ.talks.pendingNode && PVZ.talks.pendingNode(withId, d)) {
       art.txt(ctx, '● новое', right.x + right.w - 12, right.y + 27, 9.5, '#ff9d7a', 800, 'right');
     }
@@ -1584,7 +1605,7 @@
       var m = msgs[mi];
       if (m.day !== lastDay) {
         lastDay = m.day;
-        art.txt(ctx, 'день ' + (m.day || 1), R.thread.x + R.thread.w / 2, yy + 8, 8.5, 'rgba(160,200,190,0.4)', 700, 'center');
+        art.txt(ctx, 'день ' + (m.day || 1), R.thread.x + R.thread.w / 2, yy + 8, 9.5, 'rgba(160,200,190,0.4)', 700, 'center');
         yy += 14;
       }
       var mine = m.from === 'me';
@@ -1613,7 +1634,7 @@
     var panelY = right.y + right.h - panelH;
     art.fillRR(ctx, right.x, panelY, right.w, panelH, 12, 'rgba(20,36,54,0.78)');
     if (R.replies.length) {
-      art.txt(ctx, 'ВЫБЕРИТЕ ОТВЕТ', right.x + 12, panelY + 15, 8.5, 'rgba(170,215,240,0.5)', 800);
+      art.txt(ctx, 'ВЫБЕРИТЕ ОТВЕТ', right.x + 12, panelY + 15, 9.5, 'rgba(170,215,240,0.5)', 800);
       R.opts.forEach(function (q) {
         var hov = U.hit(q, PVZ.input.x, PVZ.input.y);
         art.fillRR(ctx, q.x, q.y, q.w, q.h, 9, hov ? 'rgba(91,127,208,0.92)' : 'rgba(91,127,208,0.3)');
@@ -1659,7 +1680,7 @@
       art.fillRR(ctx, r.x + 7, r.y + 6, 18, 18, 9, s.color);
       art.txt(ctx, i === 0 ? '∅' : '♪', r.x + 16, r.y + 20, 10, '#fff', 800, 'center');
       art.txt(ctx, s.name, r.x + 34, r.y + 20, 11.5, on ? '#fff3e2' : '#dff6ee', on ? 800 : 600);
-      art.txt(ctx, s.desc, r.x + r.w - 10, r.y + 20, 8.5, 'rgba(200,235,225,0.4)', 600, 'right');
+      art.txt(ctx, s.desc, r.x + r.w - 10, r.y + 20, 9, 'rgba(200,235,225,0.4)', 600, 'right');
       if (on) art.txt(ctx, '●', r.x + r.w - 10, r.y + 11, 8, '#ff8fbf', 700, 'right');
     });
     var p = R.panel;
@@ -1699,7 +1720,7 @@
     btn(R.play, stn.track < 0 ? 'Тишина' : 'Пауза', true);
     btn(R.next, '▶', false);
     // громкость
-    art.txt(ctx, 'ГРОМКОСТЬ', R.vol.x, R.vol.y - 4, 8.5, 'rgba(255,220,240,0.5)', 800);
+    art.txt(ctx, 'ГРОМКОСТЬ', R.vol.x, R.vol.y - 4, 9.5, 'rgba(255,220,240,0.5)', 800);
     var vol = d.radioVolume == null ? 1 : d.radioVolume;
     for (var vi = 0; vi < 10; vi++) {
       var vr = { x: R.vol.x + vi * (R.vol.w / 10), y: R.vol.y + 4, w: R.vol.w / 10 - 4, h: 10 };
@@ -1746,7 +1767,7 @@
       var furName = { ginger: 'рыжий', gray: 'серый', black: 'чёрный', white: 'белый', siam: 'сиамский', tuxedo: 'смокинг', calico: 'трёхцветный', blue: 'голубой' }[cat.fur] || 'домашний';
       art.txt(ctx, furName + ' · ' + (cat.kind || 'кот'), right.x + 6, right.y + 68, 10.5, 'rgba(200,235,225,0.5)', 600);
       toneCard(ctx, { x: right.x, y: right.y + 84, w: right.w, h: 76 }, 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.08)');
-      art.txt(ctx, 'ПОГЛАЖИВАНИЙ', right.x + 12, right.y + 104, 8.5, 'rgba(200,235,225,0.45)', 800);
+      art.txt(ctx, 'ПОГЛАЖИВАНИЙ', right.x + 12, right.y + 104, 9.5, 'rgba(200,235,225,0.45)', 800);
       art.txt(ctx, String(d.eggPets || 0), right.x + 12, right.y + 134, 26, '#ffd479', 800);
       art.txt(ctx, 'настроение: ' + ((d.eggPets || 0) > 10 ? 'отличное' : 'спокойное'), right.x + 96, right.y + 126, 10, 'rgba(200,235,225,0.55)', 600);
       var pet = { x: right.x, y: right.y + 174, w: right.w, h: 42 };
@@ -1935,7 +1956,11 @@
     }
     if (id === 'chat') {
       var withId = chatWith(env);
-      var CR = chatLayout(win, withId);
+      var CR = chatLayout(win, withId, L ? L.chatPage : 0);
+      if (L && CR.pages > 1) {
+        if (U.hit(CR.prevPage, x, y) && CR.page > 0) { L.chatPage = CR.page - 1; PVZ.audio.ui(); return true; }
+        if (U.hit(CR.nextPage, x, y) && CR.page < CR.pages - 1) { L.chatPage = CR.page + 1; PVZ.audio.ui(); return true; }
+      }
       for (var ci = 0; ci < CR.rows.length; ci++) {
         if (U.hit(CR.rows[ci], x, y)) {
           if (L) L.chatWith = CR.rows[ci].id;
@@ -2772,7 +2797,7 @@
     // ---- верхняя панель: баланс, реклама, пополнение ----
     art.fillRR(ctx, R.top.x, R.top.y, R.top.w, R.top.h, 12, 'rgba(201,162,39,0.14)');
     art.strokeRR(ctx, R.top.x, R.top.y, R.top.w, R.top.h, 12, 'rgba(255,212,121,0.35)', 1.4);
-    art.txt(ctx, 'МОНЕТЫ', b.x + 14, b.y + 15, 8.5, 'rgba(255,235,180,0.6)', 800);
+    art.txt(ctx, 'МОНЕТЫ', b.x + 14, b.y + 15, 9.5, 'rgba(255,235,180,0.6)', 800);
     art.txt(ctx, String(p.coins), b.x + 14, b.y + 33, 20, gold, 900);
     art.txt(ctx, '🪙', b.x + 14 + art.txtW(ctx, String(p.coins), 20, 900) + 8, b.y + 32, 13, gold, 700);
 
@@ -2809,20 +2834,23 @@
         640, b.y + 190, 14, 'rgba(255,240,210,0.6)', 600, 'center');
     }
 
-    // ---- подвал ----
-    if (ui.msg) {
-      art.txt(ctx, ui.msg, b.x, b.y + b.h - 2, 10, '#9fe0b0', 700);
-    } else {
-      art.txt(ctx, R.canPay
-          ? 'Покупки необязательны: игру можно пройти без них. Оплата через магазин приложений, чек придёт на почту.'
-          : 'Монеты — за просмотр рекламы. Покупки за рубли подключаются.',
-        b.x, b.y + b.h - 2, 9.5, 'rgba(200,235,225,0.35)', 600);
-    }
-    var payLabel = !R.canPay ? '16+ · покупки внутри игры'
+    // ---- подвал: слева примечание, справа возраст и способ оплаты
+    // (вторая строка ниже, чтобы длинные тексты не наезжали друг на друга)
+    var payLabel = !R.canPay ? '12+ · покупки внутри игры'
       : (PVZ.pay && PVZ.pay.isLive())
-        ? '16+ · покупки внутри игры · оплата: ' + (PVZ.pay.provider() === 'rustore' ? 'RuStore' : 'платёжная страница')
-        : '16+ · покупки внутри игры · демо-оплата';
-    art.txt(ctx, payLabel, win.x + win.w - 26, b.y + b.h - 2, 9, 'rgba(200,235,225,0.35)', 600, 'right');
+        ? '12+ · покупки внутри игры · оплата: ' + (PVZ.pay.provider() === 'rustore' ? 'RuStore' : 'платёжная страница')
+        : '12+ · покупки внутри игры · демо-оплата';
+    if (ui.msg) {
+      var msgFit = art.fitTxt(ctx, ui.msg, b.w, 10, 700, 8);
+      art.txt(ctx, msgFit.text, b.x, b.y + b.h - 2, msgFit.size, '#9fe0b0', 700);
+    } else {
+      var footText = R.canPay
+        ? 'Покупки необязательны: игру можно пройти без них. Оплата через магазин приложений, чек придёт на почту.'
+        : 'Монеты — за просмотр рекламы. Покупки за рубли подключаются.';
+      var footFit = art.fitTxt(ctx, footText, b.w, 9.5, 600, 8);
+      art.txt(ctx, footFit.text, b.x, b.y + b.h - 2, footFit.size, 'rgba(200,235,225,0.35)', 600);
+    }
+    art.txt(ctx, payLabel, win.x + win.w - 26, b.y + b.h + 13, 9, 'rgba(200,235,225,0.35)', 600, 'right');
 
     // ---- модальные окна ----
     if (ui.modal) {
@@ -2873,7 +2901,7 @@
           }
           art.txt(ctx, sw.name, sw.rect.x + 10, sw.rect.y + 60, 10.5,
             sw.locked ? 'rgba(255,240,210,0.35)' : '#fff3e2', 700);
-          if (sw.locked) art.txt(ctx, 'полный пак', sw.rect.x + sw.rect.w - 10, sw.rect.y + 60, 7.5, 'rgba(255,212,121,0.5)', 700, 'right');
+          if (sw.locked) art.txt(ctx, 'полный пак', sw.rect.x + sw.rect.w - 10, sw.rect.y + 60, 9, 'rgba(255,212,121,0.5)', 700, 'right');
           else if (selected) art.txt(ctx, '✓', sw.rect.x + sw.rect.w - 12, sw.rect.y + 20, 13, '#8fe0a8', 900, 'center');
         });
         premiumButton(ctx, MR.ok, 'Готово', { fg: '#241d08', size: 13 });

@@ -840,6 +840,27 @@ chatScene.debug.st.laptop.chatWith = 'liza';
 const chatWin = { x: 200, y: 120, w: 880, h: 480 };
 const chatLay = PVZ.apps.chatLayout(chatWin, 'liza');
 check('вёрстка переписки: контакты и ответы', chatLay.rows.length >= 6 && chatLay.opts.length >= 2);
+{
+  // регрессия: длинный список контактов листается и не вылезает из колонки
+  const origContacts = PVZ.talks.contacts;
+  PVZ.talks.contacts = function () {
+    return Array.from({ length: 21 }, (_, i) => ({
+      id: 'c' + i, name: 'Контакт ' + i, note: 'заметка', color: '#5b7fd0', initial: 'К'
+    }));
+  };
+  const firstPage = PVZ.apps.chatLayout(chatWin, 'c0', 0);
+  const lastPage = PVZ.apps.chatLayout(chatWin, 'c0', 99);
+  const leftBottom = firstPage.left.y + firstPage.left.h;
+  const inside = (p) => p.rows.every((r) => r.y >= p.left.y + 26 && r.y + r.h <= leftBottom + 0.01);
+  check('список контактов листается и не выходит за мессенджер',
+    firstPage.pages === 3 && firstPage.rows.length === 8 && lastPage.rows.length === 5 &&
+    inside(firstPage) && inside(lastPage) && firstPage.rows.length < 21,
+    JSON.stringify({ pages: firstPage.pages, first: firstPage.rows.length, last: lastPage.rows.length }));
+  const lap = { chatPage: 0, chatWith: 'c0' };
+  PVZ.apps.tapScreen('chat', chatWin, firstPage.nextPage.x + 9, firstPage.nextPage.y + 9, { laptop: lap });
+  check('стрелка листает контакты вперёд', lap.chatPage === 1);
+  PVZ.talks.contacts = origContacts;
+}
 const optRect = chatLay.opts[0];
 PVZ.apps.tapScreen('chat', chatWin, optRect.x + 10, optRect.y + 10, { laptop: chatScene.debug.st.laptop });
 check('ответ из мессенджера принят', PVZ.state.data.chatDone.liza_d3 === 1, JSON.stringify(PVZ.state.data.chatDone));

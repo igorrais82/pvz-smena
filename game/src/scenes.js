@@ -6125,6 +6125,7 @@
         banana: { tab: 'buy' },
         premium: { tab: 'donate', modal: null, ad: null, msg: '', msgT: 0 },
         chatWith: 'artem',
+        chatPage: 0,
         cctvCam: 0,
         crmSel: 0,
         game: null,
@@ -9723,7 +9724,7 @@
     var bossPerson = {
       skin: 1, hair: '#161412', style: 'short', shirt: '#f1e8d9', pants: '#191920',
       coat: '#8e2440', hat: 'fedora', hatColor: '#8e2440', tie: '#141014',
-      stubble: true, scar: true, cigar: true, evil: true, armsCrossed: true,
+      stubble: true, scar: true, evil: true, armsCrossed: true,
       expr: 'angry', build: 1.3, headScale: 0.92
     };
     var goonPerson = {
@@ -10262,7 +10263,7 @@
           'Монеты за рекламу: кнопка «Смотреть рекламу» в Premium store. Ролик можно закрыть — награда тогда не начисляется.',
           'Покупки за рубли проводит RuStore, деньги списывает магазин. Товары необязательные и не дают преимущества, без которого игра непроходима. Возврат — через поддержку RuStore.',
           'Персонализированную рекламу можно выключить: пауза (Esc) → «Реклама: …». По умолчанию она выключена.',
-          'Возрастной рейтинг — 16+: в игре есть мафия, долги, угрозы, чёрный рынок, полиция и оружие. Это художественный сюжет, а не инструкция.',
+          'Возрастной рейтинг — 12+: в игре есть мафия, долги, угрозы, чёрный рынок, полиция и оружие, но нет сцен употребления табака и алкоголя. Это художественный сюжет, а не инструкция.',
           'Контакты, политика конфиденциальности и состав покупок — в описании игры в RuStore.'
         ]
       }
@@ -10307,6 +10308,12 @@
       btns.push({
         id: 'diff', rect: { x: 16, y: 16, w: 252, h: 40 },
         label: 'Режим: ' + (PVZ.state.isCalm() ? 'спокойный' : 'обычный')
+      });
+      // выход из игры: под рядом «Как играть / Звук», не сдвигая остальные кнопки
+      btns.push({
+        id: 'exit',
+        rect: { x: 440, y: Math.min(y + 48, 682), w: 400, h: 32 },
+        label: 'Выйти из игры'
       });
     }
 
@@ -10362,7 +10369,7 @@
 
       // Маркировка возраста и внутриигровых покупок: RuStore требует её для игр
       art.fillRR(ctx, 1120, 20, 140, 26, 8, 'rgba(0,0,0,0.45)');
-      art.txt(ctx, '16+ · покупки в игре', 1190, 38, 11, 'rgba(255,240,220,0.88)', 700, 'center');
+      art.txt(ctx, '12+ · покупки в игре', 1190, 38, 11, 'rgba(255,240,220,0.88)', 700, 'center');
 
       var data = PVZ.state.data;
       var endlessMenu = !!(data && data.mode === 'endless');
@@ -10412,10 +10419,13 @@
         }
         btns.forEach(function (b) {
           var hov = U.hit(b.rect, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
+          var size = b.primary ? (art.compact ? 26 : 23)
+            : b.id === 'exit' ? (art.compact ? 17 : 15)
+            : (art.compact ? 21 : 18);
           art.button(ctx, b.rect, b.label, {
             hover: hov, paper: true,
-            paperBg: b.primary ? '#ffe6b0' : b.id === 'shop' ? '#e9f2dd' : b.id === 'collection' ? '#e6eef7' : undefined,
-            size: b.primary ? (art.compact ? 26 : 23) : (art.compact ? 21 : 18)
+            paperBg: b.primary ? '#ffe6b0' : b.id === 'shop' ? '#e9f2dd' : b.id === 'collection' ? '#e6eef7' : b.id === 'exit' ? '#f6e2dc' : undefined,
+            size: size
           });
         });
       } else {
@@ -10516,6 +10526,9 @@
             PVZ.state.data.settings.difficulty = toNormal ? 'normal' : 'calm';
             PVZ.state.save();
             layout();
+          } else if (id === 'exit') {
+            PVZ.state.save();
+            if (PVZ.game && PVZ.game.exitGame) PVZ.game.exitGame();
           }
           return;
         }

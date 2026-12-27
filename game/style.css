@@ -56,33 +56,6 @@ html, body {
     0 4px 18px rgba(0, 0, 0, 0.4);
 }
 
-#topright {
-  position: absolute;
-  top: max(10px, env(safe-area-inset-top));
-  right: max(10px, env(safe-area-inset-right));
-  display: flex;
-  gap: 8px;
-  z-index: 20;
-}
-
-#topright button {
-  width: 42px;
-  height: 42px;
-  border: 0;
-  border-radius: 12px;
-  background: rgba(20, 15, 13, 0.55);
-  color: #f3e7d8;
-  font-size: 19px;
-  line-height: 1;
-  cursor: pointer;
-  backdrop-filter: blur(6px);
-  transition: background 0.15s, transform 0.1s;
-}
-
-#topright button:hover { background: rgba(60, 45, 38, 0.8); }
-#topright button:active { transform: scale(0.94); }
-#topright button.off { opacity: 0.45; }
-
 /* Поле ввода названия ПВЗ в прологе */
 #pvz-name-input {
   position: fixed;

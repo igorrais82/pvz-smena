@@ -60,4 +60,11 @@ public class PvzBridge {
     public void vibrate(int ms) {
         host.vibrate(ms);
     }
+
+    /** Кнопка «Выйти из игры» в меню: закрыть активность после сохранения. */
+    @JavascriptInterface
+    public void exitApp() {
+        if (host == null) return;
+        host.runOnUiThread(() -> host.finish());
+    }
 }

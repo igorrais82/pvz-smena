@@ -45,31 +45,7 @@
     G.ctx.imageSmoothingEnabled = true;
     // на телефоне/планшете текст крупнее, иначе 11 px логических нечитаемы
     applyTextScale();
-    // запас справа под DOM-кнопки звука и полного экрана: 42×2 + отступы,
-    // пересчитанные в логические пиксели канваса
-    try {
-      var cw = canvas.getBoundingClientRect().width || 1280;
-      var k = 1280 / Math.max(1, cw);
-      if (PVZ.art) PVZ.art.safeRight = Math.min(320, Math.round(112 * k));
-    } catch (e) { /* раскладка ещё не готова — останется значение по умолчанию */ }
-    placeOverlayButtons();
   }
-
-  /* Кнопки звука и полного экрана живут в DOM, а не на канвасе. На широких
-     окнах они уезжали в чёрные поля мимо игры, а в ровном 16:9 налезали на
-     правую карточку HUD. Прибиваем их к правому верхнему углу самой игры. */
-  function placeOverlayButtons() {
-    var tr = document.getElementById('topright');
-    if (!tr || !G.canvas) return;
-    var r = G.canvas.getBoundingClientRect();
-    if (!r || !r.width) return;
-    var vw = document.documentElement.clientWidth || window.innerWidth || 1280;
-    var right = Math.max(0, Math.round(vw - r.right));
-    var top = Math.max(0, Math.round(r.top));
-    tr.style.right = 'calc(' + (right + 10) + 'px + env(safe-area-inset-right, 0px))';
-    tr.style.top = 'calc(' + (top + 10) + 'px + env(safe-area-inset-top, 0px))';
-  }
-  PVZ.placeOverlayButtons = placeOverlayButtons;
 
   /* Крупный текст: авто по размеру экрана, но игрок может переопределить через ?ui= */
   function applyTextScale() {
@@ -137,6 +113,26 @@
     if (G.scene && G.scene.isMenu) return 'exit';
     G.togglePause();
     return 'paused';
+  };
+
+  /* «Выйти из игры» из меню: в APK закрываем активность через мост,
+     в браузере пробуем закрыть вкладку и уходим на стартовую страницу. */
+  G.exitGame = function () {
+    try { if (PVZ.state && PVZ.state.save) PVZ.state.save(); } catch (e) { /* сохраняем как можем */ }
+    try {
+      if (window.PVZNative && typeof window.PVZNative.exitApp === 'function') {
+        window.PVZNative.exitApp();
+        return;
+      }
+    } catch (e) { /* старый мост без выхода */ }
+    try { window.close(); } catch (e) { /* браузер может запретить */ }
+    setTimeout(function () {
+      try {
+        if (location.protocol === 'file:') return;
+        if (document.hidden) return;
+        if (/\/game\/index\.html$/.test(location.pathname)) location.href = '../index.html';
+      } catch (e) { /* ничего не ломаем */ }
+    }, 120);
   };
 
   G.drawPause = function (ctx) {
@@ -285,42 +281,12 @@
     addManifest();
     window.addEventListener('resize', setupResolution);
     window.addEventListener('orientationchange', function () { setTimeout(setupResolution, 250); });
-    // канвас получает окончательный размер после первой раскладки — ещё раз
-    // выравниваем кнопки на следующем кадре и после полной загрузки
-    requestAnimationFrame(placeOverlayButtons);
-    window.addEventListener('load', placeOverlayButtons);
 
     PVZ.input.init(canvas);
 
-    // звук
-    var soundBtn = document.getElementById('btn-sound');
     var saved = PVZ.state.load();
     var soundOn = saved ? saved.settings.sound !== false : true;
     PVZ.audio.muted = !soundOn;
-    soundBtn.classList.toggle('off', !soundOn);
-    soundBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      PVZ.audio.resume();
-      PVZ.audio.muted = !PVZ.audio.muted;
-      if (PVZ.state.data) {
-        PVZ.state.data.settings.sound = !PVZ.audio.muted;
-        G.persist();
-      }
-      soundBtn.classList.toggle('off', PVZ.audio.muted);
-      if (!PVZ.audio.muted) PVZ.audio.click();
-    });
-
-    // полный экран
-    var fullBtn = document.getElementById('btn-full');
-    fullBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      var d = document;
-      if (!d.fullscreenElement && !d.webkitFullscreenElement) {
-        (d.documentElement.requestFullscreen || d.documentElement.webkitRequestFullscreen || function () {}).call(d.documentElement);
-      } else {
-        (d.exitFullscreen || d.webkitExitFullscreen || function () {}).call(d);
-      }
-    });
 
     // пауза при уходе из приложения
     document.addEventListener('visibilitychange', function () {
