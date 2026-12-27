@@ -46,7 +46,11 @@
       var q = String((window.location && window.location.search) || '');
       var m = /[?&]pay=([a-z]+)/.exec(q);
       if (m && (m[1] === 'demo' || m[1] === 'rustore' || m[1] === 'web')) {
-        pay.configure({ provider: m[1], testMode: m[1] === 'demo' });
+        // В релизе ?pay=demo игнорируем: иначе через адрес можно было бы
+        // включить бесплатные «покупки» на устройстве игрока.
+        if (!(m[1] === 'demo' && window.PVZ_RELEASE)) {
+          pay.configure({ provider: m[1], testMode: m[1] === 'demo' });
+        }
       }
     } catch (e) { /* file:// и урезанные окружения — не повод падать */ }
   })();
@@ -59,8 +63,7 @@
   pay.canPay = function () {
     var p = pay.provider();
     if (p === 'demo') {
-      if (!window.PVZ_RELEASE) return true;
-      try { return /[?&]pay=demo/.test(String(location.search || '')); } catch (e) { return false; }
+      return !window.PVZ_RELEASE;
     }
     if (p === 'web') return !!pay.config.endpoint;
     if (p === 'rustore') {
@@ -313,6 +316,10 @@
   /* Единая точка покупки. done({ok, demo?, pending?, cancelled?, error?}) */
   pay.buy = function (order, done) {
     var cb = typeof done === 'function' ? done : function () {};
+    if (window.PVZ_RELEASE && pay.provider() === 'demo') {
+      cb({ ok: false, error: 'Демо-оплата в релизе отключена.' });
+      return;
+    }
     var prov = pay.providers[pay.provider()] || demo;
     try {
       prov.purchase(order, cb);
@@ -321,6 +328,9 @@
     }
   };
 
-  /* Демо-режим: игра сама решает, что покупка прошла */
-  pay.demo = function () { pay.configure({ provider: 'demo', testMode: true }); };
+  /* Демо-режим: игра сама решает, что покупка прошла. В релизе недоступен. */
+  pay.demo = function () {
+    if (window.PVZ_RELEASE) return;
+    pay.configure({ provider: 'demo', testMode: true });
+  };
 })();

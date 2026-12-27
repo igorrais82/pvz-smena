@@ -88,6 +88,21 @@ check('Premium store скрыт без платежей и рекламы',
 check('витрина не может продать за рубли',
   PVZ.apps.premiumCheckout('starter', null).ok === false);
 
+/* ?pay=demo и pay.demo() не должны включать демо-оплату в релизе */
+global.location.search = '?pay=demo';
+vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', 'pay.js'), 'utf8'), { filename: 'pay.js' });
+check('?pay=demo не включает демо-оплату в релизе',
+  PVZ.pay.provider() === 'rustore' && PVZ.pay.canPay() === false, PVZ.pay.provider());
+PVZ.pay.demo();
+check('pay.demo() не включает демо-оплату в релизе',
+  PVZ.pay.provider() === 'rustore' && PVZ.pay.canPay() === false, PVZ.pay.provider());
+PVZ.pay.configure({ provider: 'demo', testMode: true });
+let demoBuy = null;
+PVZ.pay.buy({ sku: 'premium.adFree', title: 'Без рекламы', price: 249, currency: 'RUB' }, (r) => { demoBuy = r; });
+check('демо-покупка в релизе отклоняется', demoBuy && demoBuy.ok === false, JSON.stringify(demoBuy));
+vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', 'pay.js'), 'utf8'), { filename: 'pay.js' });
+global.location.search = '';
+
 /* Подключаем «нативный» мост: реклама и платежи работают */
 let adCb = null;
 let buyCb = null;

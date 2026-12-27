@@ -12,10 +12,15 @@ import java.util.List;
 import ru.rustore.sdk.pay.RuStorePayClient;
 import ru.rustore.sdk.pay.model.PreferredPurchaseType;
 import ru.rustore.sdk.pay.model.ProductId;
+import ru.rustore.sdk.pay.model.ProductPurchase;
 import ru.rustore.sdk.pay.model.ProductPurchaseParams;
 import ru.rustore.sdk.pay.model.ProductPurchaseResult;
 import ru.rustore.sdk.pay.model.Purchase;
+import ru.rustore.sdk.pay.model.PurchaseAvailabilityResult;
+import ru.rustore.sdk.pay.model.PurchaseId;
+import ru.rustore.sdk.pay.model.RuStorePaymentException;
 import ru.rustore.sdk.pay.model.SdkTheme;
+import ru.rustore.sdk.pay.model.SubscriptionPurchase;
 
 /**
  * Платежи через RuStore Pay SDK 11.2.0 (флавор rustore).
@@ -58,7 +63,7 @@ public final class PaySdk {
                 available = false;
                 return;
             }
-            RuStorePayClient client = RuStorePayClient.getInstance();
+            RuStorePayClient client = RuStorePayClient.Companion.getInstance();
             available = client != null;
             refreshAvailability();
         } catch (Throwable t) {
@@ -74,9 +79,19 @@ public final class PaySdk {
     /** Проверка доступности платежей на устройстве (не блокирует UI). */
     public static void refreshAvailability() {
         try {
-            // СВЕРКА С SDK: getPurchaseAvailability() → Task<PurchaseAvailabilityResult>
-            RuStorePayClient.getInstance().getPurchaseInteractor().getPurchaseAvailability()
-                    .addOnSuccessListener(result -> available = true)
+            // 11.2.0: getPurchaseAvailability() → Task<PurchaseAvailabilityResult>
+            RuStorePayClient.Companion.getInstance().getPurchaseInteractor().getPurchaseAvailability()
+                    .addOnSuccessListener(result -> {
+                        if (result instanceof PurchaseAvailabilityResult.Available) {
+                            available = true;
+                        } else {
+                            available = false;
+                            String message = result instanceof PurchaseAvailabilityResult.Unavailable
+                                    ? String.valueOf(((PurchaseAvailabilityResult.Unavailable) result).getCause())
+                                    : String.valueOf(result);
+                            Log.w(TAG, "платежи недоступны: " + message);
+                        }
+                    })
                     .addOnFailureListener(error -> {
                         available = false;
                         Log.w(TAG, "платежи недоступны: " + error.getMessage());
@@ -93,10 +108,11 @@ public final class PaySdk {
             return;
         }
         try {
-            // СВЕРКА С SDK: конструктор ProductPurchaseParams(productId, quantity, developerPayload).
-            // В Java нет именованных аргументов, поэтому передаём null в необязательных полях.
-            ProductPurchaseParams params = new ProductPurchaseParams(new ProductId(sku), null, null);
-            RuStorePayClient.getInstance().getPurchaseInteractor()
+            // 11.2.0: ProductPurchaseParams(productId, quantity, orderId,
+            // developerPayload, appUserId, appUserEmail); обязателен только productId.
+            ProductPurchaseParams params = new ProductPurchaseParams(
+                    new ProductId(sku), null, null, null, null, null);
+            RuStorePayClient.Companion.getInstance().getPurchaseInteractor()
                     .purchase(params, PreferredPurchaseType.ONE_STEP, SdkTheme.LIGHT, null)
                     .addOnSuccessListener(result -> done(cb, purchaseJson(result)))
                     .addOnFailureListener(error -> done(cb, errorJson(error)));
@@ -109,9 +125,9 @@ public final class PaySdk {
     /** Уже купленные товары — для восстановления покупок после переустановки. */
     public static void restore(final Callback cb) {
         try {
-            // СВЕРКА С SDK: getPurchases(productType, purchaseStatus, acknowledgementState),
+            // 11.2.0: getPurchases(productType, purchaseStatus, acknowledgementState),
             // все три аргумента необязательные — null значит «без фильтра».
-            RuStorePayClient.getInstance().getPurchaseInteractor().getPurchases(null, null, null)
+            RuStorePayClient.Companion.getInstance().getPurchaseInteractor().getPurchases(null, null, null)
                     .addOnSuccessListener(purchases -> done(cb, purchasesJson(purchases)))
                     .addOnFailureListener(error -> {
                         Log.w(TAG, "getPurchases: " + error.getMessage());
@@ -127,9 +143,9 @@ public final class PaySdk {
     public static void proceedIntent(Intent intent) {
         if (intent == null) return;
         try {
-            // СВЕРКА С SDK: proceedIntent(intent, SdkTheme) — обязательный вызов,
+            // 11.2.0: proceedIntent(intent, SdkTheme) — обязательный вызов,
             // иначе платёжный экран не восстановится после СБП.
-            RuStorePayClient.getInstance().getIntentInteractor().proceedIntent(intent, SdkTheme.LIGHT);
+            RuStorePayClient.Companion.getInstance().getIntentInteractor().proceedIntent(intent, SdkTheme.LIGHT);
         } catch (Throwable t) {
             Log.w(TAG, "proceedIntent: " + t.getMessage());
         }
@@ -141,22 +157,19 @@ public final class PaySdk {
         if (cb != null) cb.done(json);
     }
 
-    /** СВЕРКА С SDK: результаты покупки — запечатанная иерархия ProductPurchaseResult. */
+    /** 11.2.0: успешная покупка приходит как ProductPurchaseResult (data-класс). */
     private static String purchaseJson(Object result) {
         try {
-            if (result instanceof ProductPurchaseResult.Success) {
-                ProductPurchaseResult.Success ok = (ProductPurchaseResult.Success) result;
+            if (result instanceof ProductPurchaseResult) {
+                ProductPurchaseResult ok = (ProductPurchaseResult) result;
                 JSONObject out = new JSONObject();
                 out.put("status", "success");
-                out.put("purchaseId", String.valueOf(ok.getPurchaseId()));
+                PurchaseId pid = ok.getPurchaseId();
+                ProductId product = ok.getProductId();
+                out.put("purchaseId", pid == null ? "" : pid.getValue());
+                out.put("productId", product == null ? "" : product.getValue());
+                out.put("sandbox", ok.getSandbox());
                 return out.toString();
-            }
-            if (result instanceof ProductPurchaseResult.Cancelled) {
-                return "{\"status\":\"cancelled\"}";
-            }
-            if (result instanceof ProductPurchaseResult.Failure) {
-                ProductPurchaseResult.Failure fail = (ProductPurchaseResult.Failure) result;
-                return errorJson(fail.getException());
             }
         } catch (Throwable t) {
             Log.e(TAG, "purchaseJson: " + t.getMessage());
@@ -165,6 +178,18 @@ public final class PaySdk {
     }
 
     private static String errorJson(Throwable error) {
+        // Отмена покупки пользователем приходит отдельным исключением.
+        if (error instanceof RuStorePaymentException.ProductPurchaseCancelled) {
+            JSONObject cancelled = new JSONObject();
+            try {
+                cancelled.put("status", "cancelled");
+                PurchaseId pid = ((RuStorePaymentException.ProductPurchaseCancelled) error).getPurchaseId();
+                cancelled.put("purchaseId", pid == null ? "" : pid.getValue());
+            } catch (Throwable ignored) {
+                return "{\"status\":\"cancelled\"}";
+            }
+            return cancelled.toString();
+        }
         JSONObject out = new JSONObject();
         try {
             out.put("status", "error");
@@ -182,10 +207,21 @@ public final class PaySdk {
             for (Purchase p : purchases) {
                 try {
                     JSONObject item = new JSONObject();
-                    item.put("productId", String.valueOf(p.getProductId()));
-                    item.put("purchaseId", String.valueOf(p.getPurchaseId()));
-                    item.put("status", String.valueOf(p.getPurchaseStatus()));
-                    item.put("type", String.valueOf(p.getProductType()));
+                    PurchaseId pid = p.getPurchaseId();
+                    item.put("purchaseId", pid == null ? "" : pid.getValue());
+                    item.put("status", String.valueOf(p.getStatus()));
+                    item.put("type", String.valueOf(p.getPurchaseType()));
+                    if (p instanceof ProductPurchase) {
+                        ProductPurchase pp = (ProductPurchase) p;
+                        ProductId prod = pp.getProductId();
+                        item.put("productId", prod == null ? "" : prod.getValue());
+                        item.put("productType", String.valueOf(pp.getProductType()));
+                    } else if (p instanceof SubscriptionPurchase) {
+                        SubscriptionPurchase sp = (SubscriptionPurchase) p;
+                        ProductId prod = sp.getProductId();
+                        item.put("productId", prod == null ? "" : prod.getValue());
+                        item.put("productType", "SUBSCRIPTION");
+                    }
                     arr.put(item);
                 } catch (Throwable t) {
                     Log.w(TAG, "purchase item: " + t.getMessage());

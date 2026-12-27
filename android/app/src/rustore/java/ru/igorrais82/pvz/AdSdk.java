@@ -9,6 +9,7 @@ import android.util.Log;
 import com.my.target.ads.Reward;
 import com.my.target.ads.RewardedAd;
 import com.my.target.common.MyTargetPrivacy;
+import com.my.target.common.models.IAdLoadingError;
 
 /**
  * Rewarded-реклама VK Ads (ex. myTarget) 5.x (флавор rustore).
@@ -17,10 +18,13 @@ import com.my.target.common.MyTargetPrivacy;
  * и возвращает статус: completed (досмотрен, награда), skipped (закрыт),
  * error (нет фила/ошибка SDK).
  *
- * Документация: https://ads.vk.ru/help/articles/partner_android_rewarded
- * Слот (Ad Unit ID) задаётся строкой VK_REWARDED_SLOT_ID в
+ * API сверен с mytarget-sdk 5.52.5:
+ *   new RewardedAd(int slotId, Context), MyTargetPrivacy.setCcpaUserConsent(...),
+ *   RewardedAdListener: onLoad, onNoAd(error, ad), onClick, onFailedToShow,
+ *   onDismiss, onReward(reward, ad), onDisplay.
+ *
+ * Слот (Ad Unit ID) задаётся числом в строке VK_REWARDED_SLOT_ID в
  * android/app/src/rustore/res/values/rustore.xml.
- * Пометка «СВЕРКА С SDK» — место, которое проверяется при сборке.
  */
 public final class AdSdk {
 
@@ -36,6 +40,7 @@ public final class AdSdk {
 
     private static Activity activity;
     private static String slotId;
+    private static int slotIdInt;
     private static RewardedAd ad;
     private static boolean loaded = false;
     private static boolean loading = false;
@@ -59,7 +64,16 @@ public final class AdSdk {
                 available = false;
                 return;
             }
-            slotId = id.trim();
+            final int parsed;
+            try {
+                parsed = Integer.parseInt(id);
+            } catch (NumberFormatException nfe) {
+                Log.w(TAG, "VK_REWARDED_SLOT_ID должен быть числом: " + id);
+                available = false;
+                return;
+            }
+            slotIdInt = parsed;
+            slotId = id;
             available = true;
             preload(act);
             Log.i(TAG, "VK Ads готов, слот " + slotId);
@@ -76,9 +90,9 @@ public final class AdSdk {
     /** Согласие на персонализированную рекламу (152-ФЗ + правила рекламных сетей). */
     public static void setConsent(boolean personalized) {
         try {
-            // СВЕРКА С SDK: статические методы MyTargetPrivacy.
             MyTargetPrivacy.setUserConsent(personalized);
-            MyTargetPrivacy.setCcpaConsent(personalized);
+            MyTargetPrivacy.setIabUserConsent(personalized);
+            MyTargetPrivacy.setCcpaUserConsent(personalized);
             MyTargetPrivacy.setUserAgeRestricted(false);
         } catch (Throwable t) {
             Log.w(TAG, "setConsent: " + t.getMessage());
@@ -126,47 +140,63 @@ public final class AdSdk {
             finish("error", "Нет активности");
             return;
         }
-        // СВЕРКА С SDK: конструктор RewardedAd(String slotId, Context).
-        RewardedAd next = new RewardedAd(slotId, act.getApplicationContext());
-        next.setListener(new RewardedAd.RewardedAdListener() {
+        try {
+            RewardedAd next = new RewardedAd(slotIdInt, act.getApplicationContext());
+            next.setListener(newListener());
+            loading = true;
+            next.load();
+        } catch (Throwable t) {
+            loading = false;
+            Log.w(TAG, "loadThenShow: " + t.getMessage());
+            finish("error", "Не удалось запустить рекламу");
+        }
+    }
+
+    private static void preload(Activity act) {
+        if (!available || loaded || loading || act == null) return;
+        try {
+            RewardedAd next = new RewardedAd(slotIdInt, act.getApplicationContext());
+            next.setListener(newListener());
+            loading = true;
+            next.load();
+        } catch (Throwable t) {
+            loading = false;
+            Log.w(TAG, "preload: " + t.getMessage());
+        }
+    }
+
+    private static RewardedAd.RewardedAdListener newListener() {
+        return new RewardedAd.RewardedAdListener() {
             @Override
             public void onLoad(RewardedAd rewardedAd) {
                 loaded = true;
                 loading = false;
                 ad = rewardedAd;
+                // если ролик запрашивали из игры — показываем сразу после загрузки
                 if (pending != null) rewardedAd.show();
             }
 
             @Override
-            public void onLoadFailed(String reason) {
+            public void onNoAd(IAdLoadingError error, RewardedAd rewardedAd) {
                 loading = false;
                 loaded = false;
-                Log.w(TAG, "onLoadFailed: " + reason);
-                finish("error", reason);
-            }
-
-            @Override
-            public void onNoAd(String reason) {
-                loading = false;
-                loaded = false;
+                String reason = error == null ? "нет фила" : String.valueOf(error.getMessage());
                 Log.w(TAG, "onNoAd: " + reason);
                 finish("error", "Нет рекламы: " + reason);
             }
 
             @Override
-            public void onDisplay(RewardedAd rewardedAd) {
-                Log.i(TAG, "ролик открыт");
+            public void onClick(RewardedAd rewardedAd) {
+                // переход по клику — нормальный сценарий, ничего не делаем
             }
 
             @Override
-            public void onReward(RewardedAd rewardedAd, Reward reward) {
-                rewarded = true;
-                Log.i(TAG, "награда подтверждена SDK");
-            }
-
-            @Override
-            public void onVideoCompleted(RewardedAd rewardedAd) {
-                rewarded = true;
+            public void onFailedToShow(RewardedAd rewardedAd) {
+                loaded = false;
+                ad = null;
+                Log.w(TAG, "onFailedToShow");
+                finish("error", "Не удалось показать ролик");
+                if (activity != null) preload(activity);
             }
 
             @Override
@@ -178,64 +208,16 @@ public final class AdSdk {
             }
 
             @Override
-            public void onClick(RewardedAd rewardedAd) {
-                // переход по клику — нормальный сценарий, ничего не делаем
+            public void onReward(Reward reward, RewardedAd rewardedAd) {
+                rewarded = true;
+                Log.i(TAG, "награда подтверждена SDK");
             }
-        });
-        loading = true;
-        next.load();
-    }
 
-    private static void preload(Activity act) {
-        if (!available || loaded || loading || act == null) return;
-        try {
-            RewardedAd next = new RewardedAd(slotId, act.getApplicationContext());
-            next.setListener(new RewardedAd.RewardedAdListener() {
-                @Override
-                public void onLoad(RewardedAd rewardedAd) {
-                    loaded = true;
-                    loading = false;
-                    ad = rewardedAd;
-                }
-
-                @Override
-                public void onLoadFailed(String reason) {
-                    loading = false;
-                    loaded = false;
-                }
-
-                @Override
-                public void onNoAd(String reason) {
-                    loading = false;
-                    loaded = false;
-                }
-
-                @Override
-                public void onDisplay(RewardedAd rewardedAd) {
-                }
-
-                @Override
-                public void onReward(RewardedAd rewardedAd, Reward reward) {
-                }
-
-                @Override
-                public void onVideoCompleted(RewardedAd rewardedAd) {
-                }
-
-                @Override
-                public void onDismiss(RewardedAd rewardedAd) {
-                }
-
-                @Override
-                public void onClick(RewardedAd rewardedAd) {
-                }
-            });
-            loading = true;
-            next.load();
-        } catch (Throwable t) {
-            loading = false;
-            Log.w(TAG, "preload: " + t.getMessage());
-        }
+            @Override
+            public void onDisplay(RewardedAd rewardedAd) {
+                Log.i(TAG, "ролик открыт");
+            }
+        };
     }
 
     private static void finish(String status, String error) {
