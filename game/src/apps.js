@@ -2272,7 +2272,15 @@
         y: gridTop + Math.floor(i / cols) * (ch + gap),
         w: cw, h: ch
       };
-      var card = { item: it, rect: r, buttons: [], coinBtn: null, rubBtn: null, adBtn: null, buyBtn: null };
+      var card = {
+        item: it, rect: r, buttons: [], coinBtn: null, rubBtn: null, adBtn: null, buyBtn: null,
+        skinBtn: null, short: ch < 100
+      };
+      if (it.id === 'catSkins' || it.id === 'skinPack') {
+        card.skinBtn = card.short
+          ? { x: r.x + r.w - 146, y: r.y + r.h - 34, w: 132, h: 26 }
+          : { x: r.x + 14, y: r.y + r.h - 42, w: 140, h: 30 };
+      }
       var by = r.y + r.h - 42;
       if (it.soon) return card;
       if (it.kind === 'coins') {
@@ -2292,7 +2300,11 @@
         card.coinBtn = { kind: 'coins', x: r.x + 14, y: by, w: r.w - 28, h: 30 };
         card.buttons.push(card.coinBtn);
       } else if (hasRub) {
-        card.rubBtn = { kind: 'rub', x: r.x + 14, y: by, w: r.w - 28, h: 30 };
+        // В низкой карточке (5 товаров в 3 ряда) кнопка уходит вправо,
+        // чтобы не наезжать на описание слева.
+        card.rubBtn = card.short
+          ? { kind: 'rub', x: r.x + r.w - 146, y: r.y + r.h - 34, w: 132, h: 26 }
+          : { kind: 'rub', x: r.x + 14, y: by, w: r.w - 28, h: 30 };
         card.buttons.push(card.rubBtn);
       }
       return card;
@@ -2734,9 +2746,13 @@
     art.fillRR(ctx, r.x + 14, r.y + 14, 44, 44, 12, it.color);
     art.txt(ctx, it.glyph, r.x + 36, r.y + 43, it.glyph.length > 1 ? 20 : 24, '#fff', 900, 'center');
 
-    // бейдж-выгода
+    // бейдж-выгода; у уже купленного товара на его месте зелёная отметка
+    var ownedSkin = owned && (it.id === 'catSkins' || it.id === 'skinPack');
+    var shortCard = c.short || r.h < 100;
+    var badgeText = owned ? '✓ Открыто' : it.badge;
+    var badgeColor = owned ? 'rgba(63,134,89,0.95)' : it.badgeColor;
     var badgeW = 0;
-    if (it.badge) badgeW = premiumBadge(ctx, r.x + r.w - 14, r.y + 10, it.badge, it.badgeColor, 9.5);
+    if (badgeText) badgeW = premiumBadge(ctx, r.x + r.w - 14, r.y + 10, badgeText, badgeColor, 9.5);
 
     // название и описание; у «Скоро» описание не рисуем — место занимает плашка
     var soonPill = it.soon && r.h < 70;
@@ -2744,9 +2760,14 @@
       r.w - 84 - (badgeW ? badgeW + 12 : 0) - (soonPill ? 76 : 0), 15, 800, 11);
     art.txt(ctx, nameFit.text, r.x + 68, r.y + 30, nameFit.size, '#fff3e2', 800);
     if (!it.soon) {
-      var desc = U.wrapLines(ctx, it.desc, r.w - 84, 9.8, 600);
-      desc.slice(0, 2).forEach(function (line, li) {
-        art.txt(ctx, line, r.x + 68, r.y + 49 + li * 12, 9.8, 'rgba(220,240,230,0.55)', 600);
+      // в низкой карточке с кнопкой справа описание уже, чтобы не пересекаться с ней
+      var sideBtn = shortCard && (!owned || ownedSkin) && (ownedSkin || c.rubBtn);
+      var descW = r.w - 84 - (sideBtn ? 146 : 0);
+      var descLines = U.wrapLines(ctx, it.desc, descW, 9.8, 600);
+      var showLines = descLines.slice(0, 2);
+      if (descLines.length > 2) showLines[1] = showLines[1].replace(/\s+\S*$/, '') + '…';
+      showLines.forEach(function (line, li) {
+        art.txt(ctx, line, r.x + 68, r.y + 49 + li * 12, 9.8, 'rgba(225,242,235,0.7)', 600);
       });
     }
 
@@ -2794,14 +2815,16 @@
         var mdays = PVZ.state.modeDaysLeft(it.trial);
         if (mdays > 0) status = 'Активно ещё ' + mdays + ' смен';
       }
-      if (status) art.txt(ctx, status, r.x + 68, r.y + r.h - 54, 9.5, '#9fe0b0', 800);
+      if (status) art.txt(ctx, status, r.x + 68, r.y + r.h - 47, 9.5, '#9fe0b0', 800);
     }
 
     if (owned) {
-      art.txt(ctx, '✓ Открыто', r.x + 14, r.y + r.h - 18, 11, '#9fe0b0', 800);
-      if (it.id === 'catSkins' || it.id === 'skinPack') {
-        var sw = { x: r.x + 14, y: r.y + r.h - 42, w: 140, h: 30 };
-        premiumButton(ctx, sw, 'Выбрать скин', { bg: 'rgba(208,139,87,0.7)', fg: '#fff3e2', size: 10 });
+      if (ownedSkin) {
+        var sw = c.skinBtn || { x: r.x + 14, y: r.y + r.h - 42, w: 140, h: 30 };
+        premiumButton(ctx, sw, 'Выбрать скин', {
+          bg: 'rgba(208,139,87,0.78)', fg: '#fff3e2',
+          hoverBg: 'rgba(232,166,112,0.95)', size: shortCard ? 9.5 : 10
+        });
       }
       return;
     }
@@ -3080,8 +3103,8 @@
         continue;
       }
       var owned = apps.premiumOwned(c.item);
-      if (owned && (c.item.id === 'catSkins' || c.item.id === 'skinPack') &&
-        U.hit({ x: c.rect.x + 14, y: c.rect.y + c.rect.h - 42, w: 140, h: 30 }, x, y)) {
+      if (owned && (c.item.id === 'catSkins' || c.item.id === 'skinPack') && c.skinBtn &&
+        U.hit(c.skinBtn, x, y)) {
         ui.modal = { type: 'skins', skinTab: c.item.id === 'skinPack' ? 'customers' : 'cat' };
         PVZ.audio.click(); return true;
       }

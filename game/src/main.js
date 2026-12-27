@@ -37,7 +37,15 @@
     G.mobile = /Android|iPhone|iPad|Mobile/i.test(ua);
     // На Android рисуем в 1280×720: это освобождает CPU/GPU под WebAudio
     // и снижает риск underrun-ов на разных моделях.
-    var scale = (lowPower || android) ? 1 : (dpr >= 2 ? 1.25 : 1);
+    // На десктопе подбираем масштаб под физические пиксели окна: раньше
+    // канвас 1280×720 растягивался на 2K-экранах и мелкий текст мылился.
+    var scale;
+    if (lowPower || android) {
+      scale = 1;
+    } else {
+      var cssW = Math.min(window.innerWidth || 1280, (window.innerHeight || 720) * 16 / 9);
+      scale = Math.max(1, Math.min(2, cssW * dpr / 1280));
+    }
     G.scale = scale;
     canvas.width = Math.round(1280 * scale);
     canvas.height = Math.round(720 * scale);
