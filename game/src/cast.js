@@ -208,7 +208,7 @@
 
     /* ---------------- Ольга Петровна: учительница на пенсии ---------------- */
     {
-      id: 'olga', name: 'Ольга', last: 'Петровна Седина', female: true,
+      id: 'olga', name: 'Ольга', last: 'Петровна Седина', female: true, age: 'senior',
       role: 'учительница на пенсии', align: 'good', fromDay: 1, color: '#c9a227',
       look: { hair: '#c9c4ba', style: 'bun', shirt: '#b8a68a', pants: '#5a5f6a', coat: '#7a6a5a', bangs: false, glasses: true, beard: false, hat: null },
       greet: ['Здравствуйте, милый человек. Мне бы получить.'],
@@ -299,7 +299,7 @@
 
     /* ---------------- Матвей Ильич: бывший машинист ---------------- */
     {
-      id: 'matvey', name: 'Матвей', last: 'Ильич Дроздов', female: false,
+      id: 'matvey', name: 'Матвей', last: 'Ильич Дроздов', female: false, age: 'senior',
       role: 'бывший машинист', align: 'good', fromDay: 1, color: '#8a7a5a',
       look: { hair: '#b8b4ac', style: 'short', shirt: '#7a8a7a', pants: '#3a3a42', coat: '#5d6a4e', bangs: false, glasses: false, beard: true, hat: 'beanie' },
       greet: ['День добрый. Мне коробку. Внутри, если не путаю, трансформатор.'],
@@ -390,7 +390,7 @@
 
     /* ---------------- Тимур: студент с роботом ---------------- */
     {
-      id: 'timur', name: 'Тимур', last: 'Асланов', female: false,
+      id: 'timur', name: 'Тимур', last: 'Асланов', female: false, age: 'young',
       role: 'студент-программист', align: 'good', fromDay: 2, color: '#5b8ac9',
       look: { hair: '#22201e', style: 'curly', shirt: '#4a7a8c', pants: '#33383f', coat: null, bangs: false, glasses: true, beard: false, hat: null },
       greet: ['Здравствуйте. У меня заказ. И вопрос, если можно.'],
@@ -754,7 +754,7 @@
 
     /* ---------------- Гоша «Штрих»: жулик, который хочет исправиться ---------------- */
     {
-      id: 'gosha', name: 'Гоша', last: '«Штрих» Смирнов', female: false,
+      id: 'gosha', name: 'Гоша', last: '«Штрих» Смирнов', female: false, age: 'young',
       role: 'местный жулик', align: 'bad', fromDay: 1, color: '#4a4a52',
       look: { hair: '#1e1e22', style: 'short', shirt: '#2a2e33', pants: '#1f2327', coat: '#161a1d', bangs: false, glasses: false, beard: false, hat: 'cap' },
       greet: ['Слышь. То есть здравствуйте. У меня дело.'],
@@ -845,7 +845,7 @@
 
     /* ---------------- Клара Вениаминовна: профессиональная жалобщица ---------------- */
     {
-      id: 'klara', name: 'Клара', last: 'Вениаминовна Строгова', female: true,
+      id: 'klara', name: 'Клара', last: 'Вениаминовна Строгова', female: true, age: 'senior',
       role: 'блюстительница правил', align: 'bad', fromDay: 2, color: '#9a6a8a',
       look: { hair: '#6a5a5a', style: 'bun', shirt: '#9a6a8a', pants: '#3a3a44', coat: '#5a4a5a', bangs: false, glasses: true, beard: false, hat: null },
       greet: ['Здравствуйте. Я по делу. Как всегда.'],
@@ -1108,7 +1108,7 @@
 
     /* ---------------- Ника: бариста, которая варит «кофе для очереди» ---------------- */
     {
-      id: 'nika', name: 'Ника', last: 'Белова', female: true,
+      id: 'nika', name: 'Ника', last: 'Белова', female: true, age: 'young',
       role: 'бариста', align: 'good', fromDay: 2, color: '#c97a4a',
       look: { hair: '#3a2a24', style: 'ponytail', shirt: '#c97a4a', pants: '#3a3a44', coat: '#7a5a4a', bangs: true, glasses: false, beard: false, hat: null },
       greet: ['Здравствуйте! Я к вам за туркой. И за советом.'],
@@ -1613,6 +1613,7 @@
     c.name = ch.name;
     c.last = ch.last || '';
     if (ch.female != null) c.female = ch.female;
+    c.age = ch.age || 'adult';
     var look = ch.look || {};
     Object.keys(look).forEach(function (k) {
       if (look[k] !== undefined) c[k] = look[k];

@@ -874,6 +874,34 @@ const optRect = chatLay.opts[0];
 PVZ.apps.tapScreen('chat', chatWin, optRect.x + 10, optRect.y + 10, { laptop: chatScene.debug.st.laptop });
 check('ответ из мессенджера принят', PVZ.state.data.chatDone.liza_d3 === 1, JSON.stringify(PVZ.state.data.chatDone));
 
+// прокрутка длинной переписки: колесо, стрелки и кнопки
+{
+  const chatLap = chatScene.debug.st.laptop;
+  const savedLog = PVZ.state.data.chatLog.slice();
+  for (let i = 0; i < 12; i++) {
+    PVZ.state.chatAdd(i % 2 ? 'me' : 'liza',
+      'Сообщение номер ' + i + ': проверяем длинную переписку и прокрутку ленты целиком.', 'liza');
+  }
+  chatLap.chatWith = 'liza';
+  chatLap.chatScroll = 0;
+  chatLap.chatScrollFor = 'liza';
+  step(chatScene, 2);
+  chatScene.onWheel(640, 300, -120);
+  const afterWheel = chatLap.chatScroll || 0;
+  check('колесо мыши листает переписку к старым сообщениям', afterWheel > 0, 'scroll=' + afterWheel);
+  step(chatScene, 1);
+  chatScene.onKey('ArrowDown');
+  check('стрелка вниз листает переписку к свежим', (chatLap.chatScroll || 0) < afterWheel,
+    'scroll=' + chatLap.chatScroll);
+  chatLap.chatScroll = 0;
+  const chatLay2 = PVZ.apps.chatLayout(chatWin, 'liza', 0);
+  const upBefore = chatLap.chatScroll;
+  PVZ.apps.tapScreen('chat', chatWin, chatLay2.scrollUp.x + 10, chatLay2.scrollUp.y + 10, { laptop: chatLap });
+  check('кнопка ▲ листает переписку вверх', (chatLap.chatScroll || 0) > upBefore);
+  chatLap.chatScroll = 0;
+  PVZ.state.data.chatLog = savedLog;
+}
+
 // разговор с обычным покупателем через вариант в диалоге
 PVZ.state.newGame();
 silenceStories();
@@ -986,6 +1014,23 @@ check('речь покупателя подстраивается под пол'
   PVZ.sys.genderText('Я сам открыл!', true) === 'Я сама открыла!' &&
   PVZ.sys.genderText('Я слышал и видел.', true) === 'Я слышала и видела.',
   PVZ.sys.genderText('Я подумал и сказал.', true));
+// темы подбираются под возраст покупателя: пожилому не достаётся студенческая, и наоборот
+{
+  const seenAges = { young: {}, adult: {}, senior: {} };
+  let ageMismatch = 0;
+  for (let i = 0; i < 80; i++) {
+    ['young', 'adult', 'senior'].forEach((ag) => {
+      const t = PVZ.talks.pickTopic({}, { age: ag });
+      if (!t || !Array.isArray(t.ages) || t.ages.indexOf(ag) < 0) ageMismatch++;
+      else seenAges[ag][t.id] = 1;
+    });
+  }
+  const cover = (ag) => Object.keys(seenAges[ag]).length;
+  check('темы разговора подбираются по возрасту покупателя', ageMismatch === 0 && cover('young') >= 3 && cover('senior') >= 3,
+    'mismatch=' + ageMismatch + ' young=' + cover('young') + ' adult=' + cover('adult') + ' senior=' + cover('senior'));
+  check('у молодого покупателя нет тем про внуков и пенсию', !seenAges.young.fact_octopus && !seenAges.young.mafia_nineties && !seenAges.young.life_kids);
+  check('у пожилого покупателя нет темы про третьеклассника', !seenAges.senior.life_kids);
+}
 
 const castScene = PVZ.scenes.shift({ day: 3, phase: 'day' });
 PVZ.game.trans = null;
@@ -1682,6 +1727,24 @@ PVZ.input.down = false;
   check('на телефоне варианты диалога — ряд кнопок внизу',
     sameRow && row[0].y >= 600 && bottom <= 700 && row[2].x - row[0].x > 500,
     JSON.stringify(row));
+  // 5–7 вариантов: два ряда крупных кнопок, лист диалога становится выше
+  const many = new PVZ.sys.Dialogue({
+    name: 'Тест', text: 'Проверка мобильной раскладки.',
+    choices: Array.from({ length: 7 }, (_, i) => ({ label: 'Вариант ' + i }))
+  });
+  many.layoutChoices();
+  const mr = many.choiceRects;
+  const ys = Array.from(new Set(mr.map((r) => r.y)));
+  const maxBottom = Math.max.apply(null, mr.map((r) => r.y + r.h));
+  const minX = Math.min.apply(null, mr.map((r) => r.x));
+  const maxX = Math.max.apply(null, mr.map((r) => r.x + r.w));
+  check('на телефоне 7 вариантов раскладываются в два ряда и не выходят за экран',
+    mr.length === 7 && ys.length === 2 && maxBottom <= 712 && minX >= 16 && maxX <= 1264 &&
+    Math.min.apply(null, mr.map((r) => r.w)) >= 280,
+    JSON.stringify({ ys: ys, bottom: maxBottom, minX: minX, maxX: maxX }));
+  let manyDrawOk = true;
+  try { many.draw(ctxStub); } catch (e) { manyDrawOk = false; }
+  check('диалог с 7 вариантами на телефоне рисуется без ошибок', manyDrawOk);
   PVZ.art.setCompact(prevCompact);
 }
 

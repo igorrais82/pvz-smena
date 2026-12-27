@@ -209,6 +209,12 @@
       canvas.addEventListener('pointerup', endPointer);
       canvas.addEventListener('pointercancel', function () { self.down = false; self.dispatch('up', self.x, self.y); });
       canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      canvas.addEventListener('wheel', function (e) {
+        var p = toLogical(e.clientX, e.clientY);
+        self.x = p.x; self.y = p.y;
+        if (e.preventDefault) e.preventDefault();
+        self.dispatch('wheel', p.x, p.y, e.deltaY || 0);
+      }, { passive: false });
 
       window.addEventListener('keydown', function (e) {
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Enter', 'Tab'].indexOf(e.key) >= 0) e.preventDefault();
@@ -239,6 +245,7 @@
       if (type === 'up') { if (g.scene.onUp) g.scene.onUp(x, y); return; }
       if (type === 'tap') { if (g.scene.onTap) g.scene.onTap(x, y); return; }
       if (type === 'swipe') { if (g.scene.onSwipe) g.scene.onSwipe(extra); return; }
+      if (type === 'wheel') { if (g.scene.onWheel) g.scene.onWheel(x, y, extra); return; }
       if (type === 'key') { if (g.scene.onKey) g.scene.onKey(extra); return; }
     }
   });

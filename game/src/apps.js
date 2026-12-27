@@ -1511,10 +1511,14 @@
       return { x: right.x + 10, y: right.y + right.h - blockH + 20 + i * (optH + gap), w: right.w - 20, h: optH, index: i };
     });
     var thread = { x: right.x + 8, y: right.y + 50, w: right.w - 16, h: right.h - 50 - blockH - 6 };
+    // кнопки прокрутки ленты: видны, когда сообщения не помещаются
+    var scrollUp = { x: thread.x + thread.w - 26, y: thread.y + 2, w: 22, h: 24 };
+    var scrollDown = { x: thread.x + thread.w - 26, y: thread.y + thread.h - 28, w: 22, h: 24 };
     return {
       b: b, left: left, rows: rows, contacts: contacts, visible: visible,
       page: pg, pages: pages, pageSize: pageSize, prevPage: prevPage, nextPage: nextPage,
-      right: right, thread: thread, replies: replies, opts: opts
+      right: right, thread: thread, replies: replies, opts: opts,
+      scrollUp: scrollUp, scrollDown: scrollDown
     };
   }
   apps.chatLayout = chatLayout;
@@ -1534,7 +1538,10 @@
     if (PVZ.talks && PVZ.talks.ensureThread) PVZ.talks.ensureThread(withId);
     var L = env && env.laptop;
     var R = chatLayout(win, withId, L ? L.chatPage : 0);
-    if (L) L.chatPage = R.page;
+    if (L) {
+      L.chatPage = R.page;
+      if (L.chatScrollFor !== withId) { L.chatScrollFor = withId; L.chatScroll = 0; }
+    }
     var d = PVZ.state.data || {};
     var unread = (PVZ.talks && PVZ.talks.pendingCount) ? PVZ.talks.pendingCount(d) : 0;
 
@@ -1586,7 +1593,7 @@
       art.txt(ctx, '● новое', right.x + right.w - 12, right.y + 27, 9.5, '#ff9d7a', 800, 'right');
     }
 
-    // лента сообщений: показываем хвост, который помещается
+    // лента сообщений: показываем весь диалог в окне с прокруткой
     var msgs = chatThread(withId);
     var maxW = R.thread.w - 76;
     var msgLines = msgs.map(function (m) {
@@ -1595,15 +1602,25 @@
     var heights = msgLines.map(function (lines) {
       return Math.max(32, 20 + Math.min(4, lines.length) * 14);
     });
-    var totalH = heights.reduce(function (a, h) { return a + h + 6; }, 0);
-    var first = 0;
-    while (first < msgs.length && (totalH > R.thread.h || msgs.length - first > 7)) {
-      totalH -= heights[first] + 6;
-      first++;
-    }
-    var yy = R.thread.y + Math.max(0, R.thread.h - totalH);
+    var totalH = 0;
+    var prevDayMark = null;
+    msgs.forEach(function (m, i) {
+      if (m.day !== prevDayMark) { prevDayMark = m.day; totalH += 14; }
+      totalH += heights[i] + 6;
+    });
+    var viewH = R.thread.h;
+    var maxScroll = Math.max(0, totalH - viewH);
+    var scroll = L ? U.clamp(L.chatScroll || 0, 0, maxScroll) : 0;
+    if (L) L.chatScroll = scroll;
+    // scroll = 0 — самый низ (свежие сообщения), больше — вверх к старым
+    var startY = R.thread.y + viewH - totalH + scroll;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(R.thread.x, R.thread.y, R.thread.w, R.thread.h);
+    ctx.clip();
+    var yy = startY;
     var lastDay = null;
-    for (var mi = first; mi < msgs.length; mi++) {
+    for (var mi = 0; mi < msgs.length; mi++) {
       var m = msgs[mi];
       if (m.day !== lastDay) {
         lastDay = m.day;
@@ -1624,14 +1641,33 @@
         art.txt(ctx, cur.initial || cur.name[0], R.thread.x + 17, yy + 21, 11, '#fff', 900, 'center');
       }
       art.fillRR(ctx, bx, yy, bw, bh, 10, mine ? 'rgba(74,134,184,0.9)' : 'rgba(255,255,255,0.09)');
-      lines.slice(0, 4).forEach(function (line, li) {
+      lines.forEach(function (line, li) {
         art.txt(ctx, line, bx + 12, yy + 17 + li * 14, 10.5, mine ? '#f2fbff' : '#e6f3ee', 600);
       });
       yy += bh + 6;
     }
+    ctx.restore();
     if (!msgs.length) {
       art.txt(ctx, 'Пока тихо. Напишите первым — или подождите до завтра.',
         R.thread.x + R.thread.w / 2, R.thread.y + R.thread.h / 2, 12, 'rgba(200,235,225,0.45)', 600, 'center');
+    } else if (maxScroll > 0) {
+      // полоса прокрутки и стрелки для мыши/тача
+      var trackX = R.thread.x + R.thread.w - 9;
+      var trackTop = R.thread.y + 30;
+      var trackH = Math.max(1, R.thread.h - 60);
+      art.fillRR(ctx, trackX, trackTop, 4, trackH, 2, 'rgba(255,255,255,0.08)');
+      var thumbH = Math.max(20, trackH * viewH / totalH);
+      var thumbY = trackTop + (trackH - thumbH) * (1 - scroll / maxScroll);
+      art.fillRR(ctx, trackX, thumbY, 4, thumbH, 2, 'rgba(170,215,240,0.5)');
+      var canOlder = scroll < maxScroll - 0.5;
+      var canNewer = scroll > 0.5;
+      function drawScrollArrow(b, glyph, active, top) {
+        var hov = active && U.hit(b, PVZ.input.x, PVZ.input.y);
+        art.fillRR(ctx, b.x, b.y, b.w, b.h, 6, hov ? 'rgba(91,127,208,0.7)' : 'rgba(8,18,28,0.55)');
+        art.txt(ctx, glyph, b.x + b.w / 2, b.y + (top ? 17 : 18), 10, active ? '#dce9ff' : 'rgba(220,235,255,0.2)', 700, 'center');
+      }
+      drawScrollArrow(R.scrollUp, '▲', canOlder, true);
+      drawScrollArrow(R.scrollDown, '▼', canNewer, false);
     }
 
     // варианты ответа
@@ -1966,9 +2002,17 @@
         if (U.hit(CR.prevPage, x, y) && CR.page > 0) { L.chatPage = CR.page - 1; PVZ.audio.ui(); return true; }
         if (U.hit(CR.nextPage, x, y) && CR.page < CR.pages - 1) { L.chatPage = CR.page + 1; PVZ.audio.ui(); return true; }
       }
+      if (L) {
+        if (U.hit(CR.scrollUp, x, y)) { L.chatScroll = (L.chatScroll || 0) + 84; PVZ.audio.ui(); return true; }
+        if (U.hit(CR.scrollDown, x, y)) { L.chatScroll = Math.max(0, (L.chatScroll || 0) - 84); PVZ.audio.ui(); return true; }
+      }
       for (var ci = 0; ci < CR.rows.length; ci++) {
         if (U.hit(CR.rows[ci], x, y)) {
-          if (L) L.chatWith = CR.rows[ci].id;
+          if (L) {
+            L.chatWith = CR.rows[ci].id;
+            L.chatScroll = 0;
+            L.chatScrollFor = CR.rows[ci].id;
+          }
           if (PVZ.talks && PVZ.talks.ensureThread) PVZ.talks.ensureThread(CR.rows[ci].id);
           PVZ.audio.ui();
           return true;
@@ -1977,7 +2021,11 @@
       for (var q = 0; q < CR.opts.length; q++) {
         if (U.hit(CR.opts[q], x, y)) {
           var picked = PVZ.talks && PVZ.talks.answerChat ? PVZ.talks.answerChat(withId, CR.opts[q].index) : null;
-          if (picked) PVZ.audio.ui(); else PVZ.audio.bad();
+          if (picked) {
+            // после ответа показываем свежие сообщения внизу ленты
+            if (L) L.chatScroll = 0;
+            PVZ.audio.ui();
+          } else PVZ.audio.bad();
           return true;
         }
       }

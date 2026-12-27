@@ -379,6 +379,19 @@
     opts = opts || {};
     var female = opts.female == null ? U.chance(0.55) : opts.female;
     var mood = opts.mood ? sys.mood(opts.mood) : weightedPick(sys.MOODS);
+    // Возрастная группа: от неё зависят внешность и темы для разговора.
+    var age = opts.age;
+    if (!age) {
+      if (mood.id === 'elder') age = 'senior';
+      else if (mood.id === 'student') age = 'young';
+      else if (mood.id === 'kid') age = 'adult';
+      else age = U.chance(0.22) ? 'young' : U.chance(0.24) ? 'senior' : 'adult';
+    }
+    var hairPick = age === 'senior'
+      ? U.pick(['#c9c1b6', '#d8d4cc', '#b8b4ac', '#9a948a'])
+      : (age === 'young'
+        ? U.pick(art.P.hairColors.slice(0, 5).concat(['#8a3b2a', '#3d3d46']))
+        : U.pick(art.P.hairColors));
     var style = female
       ? U.pick(['long', 'bob', 'bun', 'curly', 'ponytail', 'long', 'bob', 'short'])
       : U.pick(['short', 'bald', 'short', 'curly', 'bun', 'short']);
@@ -390,10 +403,10 @@
       shirt: U.pick(pal.shirts),
       pants: U.pick(pal.pants),
       style: style,
-      hair: U.pick(art.P.hairColors),
+      hair: hairPick,
       female: female,
       hat: U.chance(female ? 0.08 : 0.16) ? U.pick(['cap', 'beanie']) : null,
-      glasses: U.chance(female ? 0.2 : 0.26),
+      glasses: U.chance(age === 'senior' ? 0.42 : (female ? 0.2 : 0.26)),
       beard: !female && U.chance(0.16),
       bangs: U.chance(female ? 0.6 : 0.3),
       headShape: opts.headShape || U.pick(CUSTOMER_HEADS),
@@ -406,6 +419,7 @@
     p.name = opts.name || (female ? U.pick(NAMES_F) : U.pick(NAMES_M));
     p.last = opts.last || (female ? U.pick(LAST_F) : U.pick(LAST_M));
     p.female = female;
+    p.age = age;
     p.mood = mood.id;
     p.moodLabel = mood.label;
     p.moodIcon = mood.icon;
@@ -601,17 +615,43 @@
     var n = this.choices.length;
     var gap = 8;
     this.choiceRects = [];
-    /* На телефоне варианты — ряд крупных кнопок внизу, а не стопка
-       на пол-экрана: сцена и покупатель остаются видны. */
+    /* На телефоне варианты — крупные кнопки внизу, а не стопка
+       на пол-экрана: сцена и покупатель остаются видны. Если вариантов
+       больше четырёх (например, выдача с документами, пакетом и примеркой),
+       раскладываем их в два ряда, а лист диалога поднимаем выше. */
     if (compact) {
       var rowX = 28;
       var rowW = 1224;
-      var ch = 60;
+      var gapRow = 8;
+      if (n > 4) {
+        var rowH = 54;
+        var topN = Math.ceil(n / 2);
+        var bottomN = n - topN;
+        var rowY1 = 594;
+        var rowY2 = rowY1 + rowH + 6;
+        var cols = topN;
+        var cw2 = (rowW - gapRow * (cols - 1)) / cols;
+        for (var r2 = 0; r2 < 2; r2++) {
+          var count = r2 === 0 ? topN : bottomN;
+          var totalW = count * cw2 + gapRow * (count - 1);
+          var x0 = rowX + (rowW - totalW) / 2;
+          for (var k2 = 0; k2 < count; k2++) {
+            var idx2 = (r2 === 0 ? 0 : topN) + k2;
+            this.choiceRects[idx2] = {
+              x: x0 + k2 * (cw2 + gapRow),
+              y: r2 === 0 ? rowY1 : rowY2,
+              w: cw2, h: rowH
+            };
+          }
+        }
+        return;
+      }
       var rowY = 620;
-      var cw = n ? (rowW - gap * (n - 1)) / n : rowW;
+      var chRow = 60;
+      var cw = n ? (rowW - gapRow * (n - 1)) / n : rowW;
       for (var ci = 0; ci < n; ci++) {
         this.choiceRects.push({
-          x: rowX + ci * (cw + gap), y: rowY, w: cw, h: ch
+          x: rowX + ci * (cw + gapRow), y: rowY, w: cw, h: chRow
         });
       }
       return;
@@ -667,9 +707,12 @@
     }
 
     /* На телефоне сцена уже ужата в верхнюю часть кадра, поэтому окно
-       не накрывает зал: дверь склада и остальные объекты остаются видны. */
+       не накрывает зал: дверь склада и остальные объекты остаются видны.
+       Для диалогов с 5+ вариантами лист становится выше, чтобы под два ряда
+       кнопок осталось место для текста. */
+    var compactMany = compact && this.choices.length > 4;
     var page = compact
-      ? { x: 16, y: 484, w: 1248, h: 220 }
+      ? (compactMany ? { x: 16, y: 396, w: 1248, h: 316 } : { x: 16, y: 484, w: 1248, h: 220 })
       : { x: 44, y: 330, w: 668, h: 362 };
     art.paper(ctx, page.x, page.y, page.w, page.h, {
       r: 8, step: compact ? 22 : 24,
@@ -677,10 +720,12 @@
       tape: true, torn: true, seed: 3.1
     });
 
-    var pr = compact ? { x: 62, y: 574, r: 36 } : { x: 120, y: 608, r: 62 };
+    var pr = compact
+      ? (compactMany ? { x: 62, y: 486, r: 36 } : { x: 62, y: 574, r: 36 })
+      : { x: 120, y: 608, r: 62 };
     var nx0 = compact ? 118 : 196;
-    var nameY = compact ? 512 : 386;
-    var textTop = compact ? 536 : 418;
+    var nameY = compact ? (compactMany ? 424 : 512) : 386;
+    var textTop = compact ? (compactMany ? 448 : 536) : 418;
     var textW = compact ? 1114 : 466;
     var textSize = compact ? 16 : 20;
     var lineH = compact ? 18 : 27;

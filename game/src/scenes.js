@@ -2558,7 +2558,7 @@
       }
       // у обычного покупателя всегда есть тема для живого разговора
       if (kind === 'pickup' || kind === 'return' || kind === 'question' || kind === 'resolve' || kind === 'story') {
-        c.talkTopic = PVZ.talks ? PVZ.talks.pickTopic(PVZ.state.data) : null;
+        c.talkTopic = PVZ.talks ? PVZ.talks.pickTopic(PVZ.state.data, c) : null;
       }
       c.talon = st.talon++;
       c.patience = 1;
@@ -3052,7 +3052,7 @@
         return true;
       }
       if (!PVZ.talks) return false;
-      var topic = c.talkTopic || PVZ.talks.pickTopic(PVZ.state.data);
+      var topic = c.talkTopic || PVZ.talks.pickTopic(PVZ.state.data, c);
       if (!topic) return false;
       c.talkTopic = topic;
       PVZ.audio.ui();
@@ -6128,6 +6128,8 @@
         premium: { tab: 'donate', modal: null, ad: null, msg: '', msgT: 0 },
         chatWith: 'artem',
         chatPage: 0,
+        chatScroll: 0,
+        chatScrollFor: null,
         cctvCam: 0,
         crmSel: 0,
         game: null,
@@ -7566,7 +7568,7 @@
       talk: function (topicId) {
         var c = st.customer;
         if (!c || !PVZ.talks) return null;
-        var topic = topicId ? PVZ.talks.topicById(topicId) : (c.talkTopic || PVZ.talks.pickTopic(PVZ.state.data));
+        var topic = topicId ? PVZ.talks.topicById(topicId) : (c.talkTopic || PVZ.talks.pickTopic(PVZ.state.data, c));
         if (!topic) return null;
         c.talkTopic = topic;
         openTalk(c, topic, 0, topic.open, function () { openPickupDialog(c); });
@@ -8063,7 +8065,8 @@
       /* На телефоне диалог занимает нижнюю полосу, а сцена ужимается
          в верхнюю — так дверь склада и остальные объекты не перекрыты. */
       var splitScene = !!(art.compact && st.dlg);
-      var splitScale = splitScene ? 484 / 720 : 1;
+      var splitTop = splitScene && st.dlg.choices && st.dlg.choices.length > 4 ? 396 : 484;
+      var splitScale = splitScene ? splitTop / 720 : 1;
       if (splitScene) {
         ctx.save();
         ctx.translate((1280 - 1280 * splitScale) / 2, 0);
@@ -8843,6 +8846,12 @@
           return;
         }
         if (L.mode === 'snake') { L.snake.key(k); return; }
+        if (L.mode === 'chat') {
+          // стрелки листают переписку: вверх — к старым, вниз — к свежим
+          if (k === 'ArrowUp') { L.chatScroll = (L.chatScroll || 0) + 84; PVZ.audio.ui(); }
+          else if (k === 'ArrowDown') { L.chatScroll = Math.max(0, (L.chatScroll || 0) - 84); PVZ.audio.ui(); }
+          return;
+        }
         if (L.mode === 'phone' && L.phone) L.phone.key(k);
         return;
       }
@@ -8911,7 +8920,15 @@
       if (st.unpack) return;
       if (st.qte) { st.qte.onSwipe(dir); return; }
       if (st.arrest) return;
-      if (st.dlg || st.terminal || st.laptop || st.phone) return;
+      if (st.laptop) {
+        // в мессенджере свайп вниз открывает старые сообщения, вверх — свежие
+        if (st.laptop.mode === 'chat') {
+          if (dir === 'down') st.laptop.chatScroll = (st.laptop.chatScroll || 0) + 84;
+          else if (dir === 'up') st.laptop.chatScroll = Math.max(0, (st.laptop.chatScroll || 0) - 84);
+        }
+        return;
+      }
+      if (st.dlg || st.terminal || st.phone) return;
       if (dir === 'left') {
         if (st.view === 'counter') setView('warehouse');
         else if (st.view === 'hall') setView('counter');
@@ -8924,6 +8941,12 @@
       } else if (dir === 'up') {
         if (st.view === 'warehouse') setView('rack');
       }
+    };
+
+    api.onWheel = function (x, y, delta) {
+      if (!st.laptop || st.laptop.mode !== 'chat') return;
+      if (delta > 0) st.laptop.chatScroll = Math.max(0, (st.laptop.chatScroll || 0) - 84);
+      else if (delta < 0) st.laptop.chatScroll = (st.laptop.chatScroll || 0) + 84;
     };
 
     return api;
@@ -10331,12 +10354,6 @@
         id: 'diff', rect: { x: 16, y: 16, w: 252, h: 40 },
         label: 'Режим: ' + (PVZ.state.isCalm() ? 'спокойный' : 'обычный')
       });
-      // выход из игры: под рядом «Как играть / Звук», не сдвигая остальные кнопки
-      btns.push({
-        id: 'exit',
-        rect: { x: 440, y: Math.min(y + 48, 682), w: 400, h: 32 },
-        label: 'Выйти из игры'
-      });
     }
 
     scene.enter = function () {
@@ -10453,12 +10470,10 @@
         }
         btns.forEach(function (b) {
           var hov = U.hit(b.rect, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
-          var size = b.primary ? (art.compact ? 26 : 23)
-            : b.id === 'exit' ? (art.compact ? 17 : 15)
-            : (art.compact ? 21 : 18);
+          var size = b.primary ? (art.compact ? 26 : 23) : (art.compact ? 21 : 18);
           art.button(ctx, b.rect, b.label, {
             hover: hov, paper: true,
-            paperBg: b.primary ? '#ffe6b0' : b.id === 'shop' ? '#e9f2dd' : b.id === 'collection' ? '#e6eef7' : b.id === 'exit' ? '#f6e2dc' : undefined,
+            paperBg: b.primary ? '#ffe6b0' : b.id === 'shop' ? '#e9f2dd' : b.id === 'collection' ? '#e6eef7' : undefined,
             size: size
           });
         });
@@ -10560,9 +10575,6 @@
             PVZ.state.data.settings.difficulty = toNormal ? 'normal' : 'calm';
             PVZ.state.save();
             layout();
-          } else if (id === 'exit') {
-            PVZ.state.save();
-            if (PVZ.game && PVZ.game.exitGame) PVZ.game.exitGame();
           }
           return;
         }
