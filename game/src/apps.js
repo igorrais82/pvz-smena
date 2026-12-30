@@ -2080,13 +2080,14 @@
 
   /* =========================================================
      PREMIUM STORE — витрина доната (ноутбук → Premium)
-     Три полки: донат навсегда, награды за рекламу/монеты и паки монет.
+     Четыре полки: донат навсегда, награды за рекламу/монеты, режимы и паки монет.
      Платить можно монетами (реклама) или рублями через PVZ.pay.
      По умолчанию платёж демонстрационный: деньги не списываются.
      ========================================================= */
   apps.PREMIUM_TABS = [
     { id: 'donate', label: 'Донат' },
     { id: 'rewards', label: 'Награды' },
+    { id: 'modes', label: 'Режимы' },
     { id: 'coins', label: 'Монеты' }
   ];
 
@@ -2099,22 +2100,34 @@
       id: 'adFree', tab: 'donate', kind: 'donate',
       name: 'Без рекламы навсегда', glyph: '✕', color: '#e4572e',
       rub: 249, once: true, grants: ['adFree'], badge: 'НАВСЕГДА', badgeColor: '#e4572e',
-      desc: 'Роликов больше нет: бонусные монеты выдаются сразу, одной кнопкой.'
+      desc: 'Роликов больше нет: бонусные монеты сразу, одной кнопкой.'
     },
     {
       id: 'dev', tab: 'donate', kind: 'donate',
       name: 'Песочница навсегда', glyph: '⚙', color: '#c9a227',
       rub: 349, once: true, grants: ['dev'], badge: 'НАВСЕГДА', badgeColor: '#c9a227',
-      desc: 'Полная свобода в смене: покупатели, товары, терпение и проверки.'
+      desc: 'Свобода в смене: покупатели, товары, терпение и проверки.'
     },
     {
-      id: 'catChaos', tab: 'donate', kind: 'donate', soon: true,
+      id: 'plus', tab: 'donate', kind: 'donate',
+      name: 'ПВЗ Плюс навсегда', glyph: '★', color: '#3f9c6a',
+      rub: 399, once: true, plusForever: true, grants: ['plus'], badge: 'ВЫГОДНО', badgeColor: '#3f9c6a',
+      desc: 'Подарок +15 монет в день, +1 к рекламе и −20% на награды.'
+    },
+    {
+      id: 'appPack', tab: 'donate', kind: 'donate',
+      name: 'Набор приложений', glyph: '▦', color: '#4a86b8',
+      rub: 149, once: true, appPack: true, grants: ['appPack'], badge: 'УДОБНО', badgeColor: '#4a86b8',
+      desc: 'Все приложения App Market сразу: радио, банк, CRM и камеры.'
+    },
+    {
+      id: 'catChaos', tab: 'modes', kind: 'donate', soon: true,
       name: 'Кошачий беспредел', glyph: '🐈', color: '#d08b57',
       rub: 299, once: true, grants: ['catChaos'], badge: 'СКОРО', badgeColor: '#d08b57',
       desc: 'Особый режим игры. Детали появятся в ближайшем обновлении.'
     },
     {
-      id: 'zombie', tab: 'donate', kind: 'donate', soon: true,
+      id: 'zombie', tab: 'modes', kind: 'donate', soon: true,
       name: 'Зомби-апокалипсис', glyph: '🧟', color: '#5a8a52',
       rub: 299, once: true, grants: ['zombie'], badge: 'СКОРО', badgeColor: '#5a8a52',
       desc: 'Особый режим игры. Детали появятся в ближайшем обновлении.'
@@ -2123,7 +2136,7 @@
       id: 'skinPack', tab: 'donate', kind: 'donate',
       name: 'Пак скинов', glyph: '🎨', color: '#8a6aa0',
       rub: 499, once: true, grants: ['skinPack', 'catSkins'], badge: 'ПОЛНЫЙ', badgeColor: '#8a6aa0',
-      desc: 'Скины покупателей, ПВЗ, кота и предметов. Полный набор навсегда.'
+      desc: 'Скины покупателей, ПВЗ, кота и предметов. Полный набор.'
     },
 
     /* ---- награды за рекламу и монеты: урезанные версии ---- */
@@ -2134,13 +2147,13 @@
       desc: 'Короткий доступ к песочнице. Через 10 минут закроется сам.'
     },
     {
-      id: 'catChaosTrial', tab: 'rewards', kind: 'trial', trial: 'catChaos', trialValue: 2, soon: true,
+      id: 'catChaosTrial', tab: 'modes', kind: 'trial', trial: 'catChaos', trialValue: 2, soon: true,
       name: 'Кошачий беспредел · 2 смены', glyph: '🐈', color: '#d08b57',
       coins: 150, ad: true, repeat: true, badge: 'СКОРО', badgeColor: '#d08b57',
       desc: 'Пробный режим на две смены. Полная версия — в разделе «Донат».'
     },
     {
-      id: 'zombieTrial', tab: 'rewards', kind: 'trial', trial: 'zombie', trialValue: 2, soon: true,
+      id: 'zombieTrial', tab: 'modes', kind: 'trial', trial: 'zombie', trialValue: 2, soon: true,
       name: 'Зомби-апокалипсис · 2 смены', glyph: '🧟', color: '#5a8a52',
       coins: 150, ad: true, repeat: true, badge: 'СКОРО', badgeColor: '#5a8a52',
       desc: 'Пробный режим на две смены. Полная версия — в разделе «Донат».'
@@ -2150,6 +2163,18 @@
       name: 'Неполный пак скинов · 2 смены', glyph: '🎨', color: '#8a6aa0',
       coins: 180, ad: true, repeat: true, badge: 'ПРОБНО', badgeColor: '#8a6aa0',
       desc: 'Только скины покупателей и кота, на две смены. Без ПВЗ и предметов.'
+    },
+    {
+      id: 'hint', tab: 'rewards', kind: 'trial', trial: 'hint',
+      name: 'Подсказка сыщика', glyph: '🔎', color: '#5b7fb0',
+      ad: true, repeat: true, badge: 'ЗА РЕКЛАМУ', badgeColor: '#5b7fb0',
+      desc: 'Намёк на один ещё не найденный секрет ПВЗ.'
+    },
+    {
+      id: 'secondChance', tab: 'rewards', kind: 'trial', trial: 'secondChance',
+      name: 'Второй шанс', glyph: '🛡', color: '#3f9c6a',
+      ad: true, repeat: true, badge: 'ЗА РЕКЛАМУ', badgeColor: '#3f9c6a',
+      desc: 'Один провал мини-игры сегодня можно переиграть.'
     },
 
     /* ---- монеты за рубли ---- */
@@ -2254,7 +2279,7 @@
     var topBtn = canPay ? { x: b.x + b.w - 152, y: b.y + 5, w: 142, h: 30 } : null;
     var tabY = b.y + 48, tabH = 24;
     var tabDefs = apps.PREMIUM_TABS.filter(function (tb) {
-      return canPay || tb.id === 'rewards';
+      return canPay || tb.id === 'rewards' || tb.id === 'modes';
     });
     var tabs = tabDefs.map(function (tb, i) {
       return { id: tb.id, label: tb.label, rect: { x: b.x + i * 128, y: tabY, w: 120, h: tabH } };
@@ -2299,6 +2324,9 @@
       } else if (hasCoins) {
         card.coinBtn = { kind: 'coins', x: r.x + 14, y: by, w: r.w - 28, h: 30 };
         card.buttons.push(card.coinBtn);
+      } else if (hasAd) {
+        card.adBtn = { kind: 'ad', x: r.x + 14, y: by, w: r.w - 28, h: 30 };
+        card.buttons.push(card.adBtn);
       } else if (hasRub) {
         // В низкой карточке (5 товаров в 3 ряда) кнопка уходит вправо,
         // чтобы не наезжать на описание слева.
@@ -2309,7 +2337,9 @@
       }
       return card;
     });
-    return { box: b, top: top, adBtn: adBtn, topBtn: topBtn, tabs: tabs, tab: tab, canPay: canPay, cards: cards };
+    var hasPlus = !!(PVZ.state.premiumHasPlus && PVZ.state.premiumHasPlus());
+    var plusBtn = hasPlus ? { x: b.x + b.w - 456, y: b.y + 5, w: 142, h: 30 } : null;
+    return { box: b, top: top, adBtn: adBtn, plusBtn: plusBtn, topBtn: topBtn, tabs: tabs, tab: tab, canPay: canPay, cards: cards };
   };
 
   apps.premiumModalRects = function (win, ui) {
@@ -2430,6 +2460,29 @@
         var until = Date.now() + (it.trialValue || 10) * 60000;
         PVZ.state.premiumTemp('devUntil', until);
         msg = 'Песочница открыта на ' + (it.trialValue || 10) + ' минут.';
+      } else if (it.trial === 'hint') {
+        var eggsAll = (PVZ.sys && PVZ.sys.EGGS) || [];
+        var foundEggs = (PVZ.state.data && PVZ.state.data.eggs) || [];
+        var leftEggs = eggsAll.filter(function (e) {
+          return e && e.hint && !e.hidden && foundEggs.indexOf(e.id) < 0;
+        });
+        if (!leftEggs.length) {
+          msg = 'Все секреты уже найдены — новых подсказок нет.';
+        } else {
+          var egg = U.pick(leftEggs);
+          if (ui) {
+            ui.modal = {
+              type: 'hint', title: 'Подсказка сыщика', text: egg.hint,
+              note: 'Секретов найдено: ' + foundEggs.length + ' из ' + eggsAll.length
+            };
+          }
+          msg = 'Подсказка сыщика открыта.';
+        }
+      } else if (it.trial === 'secondChance') {
+        var psc = PVZ.state.premium();
+        psc.temp.secondChanceDay = (PVZ.state.data && PVZ.state.data.day) || 1;
+        PVZ.state.save();
+        msg = 'Второй шанс активен до конца дня: один провал мини-игры можно переиграть.';
       } else {
         var untilDay = day + Math.max(1, it.trialValue || 2) - 1;
         var tkey = it.trial === 'skin' ? 'skinUntilDay' : it.trial + 'UntilDay';
@@ -2446,6 +2499,10 @@
     } else {
       (it.grants || []).forEach(function (gid) { PVZ.state.premiumMark(gid); });
       if (it.free || !it.repeat) PVZ.state.premiumMark(id);
+      if (it.plusForever) {
+        PVZ.state.premiumPlusForever();
+        if (id === 'plus') msg = 'ПВЗ Плюс навсегда открыт: подарок +15 монет в день, бонус к рекламе и скидка на награды.';
+      }
       if (it.appPack || (it.grants || []).indexOf('appPack') >= 0) {
         var added = apps.installAppPack();
         msg = added.length ? 'Пак установлен: ' + added.length + ' приложений.' : 'Все приложения уже установлены.';
@@ -2635,7 +2692,7 @@
           return;
         }
         var msg = apps.premiumGrant(id, ui);
-        if (ui) apps.premiumNotify(ui, 'Реклама: ' + msg);
+        if (ui && !(ui.modal && ui.modal.type === 'hint')) apps.premiumNotify(ui, 'Реклама: ' + msg);
       });
       return;
     }
@@ -2681,7 +2738,7 @@
         ui.ad = null;
         if (ad.kind === 'trial' && ad.id) {
           var msg = apps.premiumGrant(ad.id, ui);
-          if (ui) apps.premiumNotify(ui, 'Реклама: ' + msg);
+          if (ui && !(ui.modal && ui.modal.type === 'hint')) apps.premiumNotify(ui, 'Реклама: ' + msg);
         } else {
           apps.premiumGrantAd(ui);
         }
@@ -2759,7 +2816,7 @@
     var nameFit = art.fitTxt(ctx, it.name,
       r.w - 84 - (badgeW ? badgeW + 12 : 0) - (soonPill ? 76 : 0), 15, 800, 11);
     art.txt(ctx, nameFit.text, r.x + 68, r.y + 30, nameFit.size, '#fff3e2', 800);
-    if (!it.soon) {
+    if (!it.soon || r.h >= 100) {
       // в низкой карточке с кнопкой справа описание уже, чтобы не пересекаться с ней
       var sideBtn = shortCard && (!owned || ownedSkin) && (ownedSkin || c.rubBtn);
       var descW = r.w - 84 - (sideBtn ? 146 : 0);
@@ -2811,6 +2868,16 @@
       } else if (it.trial === 'skin') {
         var sdays = PVZ.state.skinDaysLeft();
         if (sdays > 0) status = 'Пробные скины: ещё ' + sdays + ' смен';
+      } else if (it.trial === 'hint') {
+        var eggsAll = (PVZ.sys && PVZ.sys.EGGS) || [];
+        var foundList = (PVZ.state.data && PVZ.state.data.eggs) || [];
+        var leftEggs = 0;
+        eggsAll.forEach(function (e) { if (!e.hidden && foundList.indexOf(e.id) < 0) leftEggs++; });
+        if (leftEggs > 0) status = 'Осталось секретов: ' + leftEggs;
+      } else if (it.trial === 'secondChance') {
+        var psc0 = PVZ.state.premium();
+        var dayNow = (PVZ.state.data && PVZ.state.data.day) || 1;
+        if (psc0 && psc0.temp && psc0.temp.secondChanceDay === dayNow) status = 'Активно сегодня';
       } else {
         var mdays = PVZ.state.modeDaysLeft(it.trial);
         if (mdays > 0) status = 'Активно ещё ' + mdays + ' смен';
@@ -2885,6 +2952,16 @@
       : (p.adFree ? '🎁 Бонус +' : (art.compact ? '▶ Реклама +' : '▶ Смотреть рекламу +')) + apps.premiumAdGain();
     art.txt(ctx, adLabel, R.adBtn.x + R.adBtn.w / 2, R.adBtn.y + 20, 10,
       adWait ? 'rgba(255,240,200,0.45)' : '#241d08', 800, 'center');
+
+    if (R.plusBtn) {
+      var plusClaimed = p.dailyClaim === apps.premiumToday();
+      var pHov = U.hit(R.plusBtn, PVZ.input.x, PVZ.input.y);
+      art.fillRR(ctx, R.plusBtn.x, R.plusBtn.y, R.plusBtn.w, R.plusBtn.h, 9,
+        plusClaimed ? 'rgba(255,255,255,0.06)' : pHov ? '#8fe0a8' : 'rgba(90,168,119,0.85)');
+      var pFit = art.fitTxt(ctx, plusClaimed ? 'Подарок получен' : 'Подарок Плюса +15', R.plusBtn.w - 10, 10, 800, 8);
+      art.txt(ctx, pFit.text, R.plusBtn.x + R.plusBtn.w / 2, R.plusBtn.y + 20, pFit.size,
+        plusClaimed ? 'rgba(255,240,200,0.45)' : '#0f2a1a', 800, 'center');
+    }
 
     var topHov = R.topBtn && U.hit(R.topBtn, PVZ.input.x, PVZ.input.y);
     if (R.topBtn) {
@@ -2984,6 +3061,22 @@
         return;
       }
 
+      if (ui.modal.type === 'hint') {
+        art.txt(ctx, 'ПОДСКАЗКА СЫЩИКА', m.x + 24, m.y + 36, 15, '#ffd479', 800);
+        var hintLines = U.wrapLines(ctx, ui.modal.text || '', m.w - 48, 12.5, 600);
+        var shownHint = hintLines.slice(0, 4);
+        if (hintLines.length > 4) shownHint[3] = shownHint[3].replace(/\s+\S*$/, '') + '…';
+        shownHint.forEach(function (line, i) {
+          art.txt(ctx, line, m.x + 24, m.y + 78 + i * 21, 12.5, '#fff3e2', 600);
+        });
+        if (ui.modal.note) {
+          art.txt(ctx, ui.modal.note, m.x + 24, m.y + 78 + shownHint.length * 21 + 8, 10,
+            'rgba(255,240,210,0.55)', 600);
+        }
+        premiumButton(ctx, MR.ok, 'Понятно', { fg: '#241d08', size: 13 });
+        return;
+      }
+
       // подтверждение покупки за рубли
       var it = apps.premiumItem(ui.modal.id);
       if (it) {
@@ -3065,6 +3158,10 @@
         if (U.hit(MR.ok, x, y)) { ui.modal = null; PVZ.audio.click(); }
         return true;
       }
+      if (ui.modal.type === 'hint') {
+        if (U.hit(MR.ok, x, y)) { ui.modal = null; PVZ.audio.click(); }
+        return true;
+      }
       if (ui.modal.type === 'buy') {
         if (U.hit(MR.ok, x, y)) {
           var id = ui.modal.id;
@@ -3080,6 +3177,14 @@
     }
 
     // верхняя панель
+    if (R.plusBtn && U.hit(R.plusBtn, x, y)) {
+      var dr = apps.premiumClaimDaily(ui);
+      if (!dr.ok) {
+        PVZ.audio.bad();
+        if (dr.msg) apps.premiumNotify(ui, dr.msg);
+      }
+      return true;
+    }
     if (U.hit(R.adBtn, x, y)) { apps.premiumClaimAd(ui); PVZ.audio.ui(); return true; }
     if (R.topBtn && U.hit(R.topBtn, x, y)) { ui.tab = 'coins'; PVZ.audio.click(); return true; }
 

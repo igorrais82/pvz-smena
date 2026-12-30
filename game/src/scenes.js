@@ -6757,11 +6757,40 @@
     }
 
     /* ---------------- казусы и события ---------------- */
+    /* «Второй шанс» за рекламу: один провал QTE за смену можно переиграть. */
+    function consumeSecondChance() {
+      var p = PVZ.state.premium && PVZ.state.premium();
+      if (!p || !p.temp) return false;
+      var dayNow = (PVZ.state.data && PVZ.state.data.day) || st.day;
+      if (p.temp.secondChanceDay !== dayNow) return false;
+      p.temp.secondChanceDay = 0;
+      PVZ.state.save();
+      return true;
+    }
+
     function startQTE(opts) {
       // в «перебои со светом» любая мини-игра сложнее
       if (st.dayMod && st.dayMod.hard) opts.hard = true;
       // мини-игра не останавливает ожидание: показываем, кто именно ждёт
       if (!opts.customer && st.customer) opts.customer = st.customer;
+      if (!opts._noSecondChance && typeof opts.onDone === 'function') {
+        var origDone = opts.onDone;
+        opts.onDone = function (ok) {
+          if (!ok && consumeSecondChance()) {
+            msg('Второй шанс: переигрываем мини-игру!', 'good');
+            PVZ.audio.ok();
+            var retry = {};
+            for (var key in opts) {
+              if (Object.prototype.hasOwnProperty.call(opts, key)) retry[key] = opts[key];
+            }
+            retry.onDone = origDone;
+            retry._noSecondChance = true;
+            startQTE(retry);
+            return;
+          }
+          origDone.call(this, ok);
+        };
+      }
       st.qte = new sys.QTE(opts);
     }
 
@@ -7465,6 +7494,15 @@
       threat: spawnThreat,
       event: triggerEvent,
       finish: finishEvening,
+      /* тест QTE и «второго шанса» */
+      testQte: function () {
+        st._qteTestResult = null;
+        startQTE({
+          type: 'hold', title: 'Тест', sub: 'Проверка',
+          onDone: function (ok) { st._qteTestResult = ok; }
+        });
+        return st.qte;
+      },
       shady: function () { spawnCustomer('shady'); },
       /* особые гости и микросценки выдачи */
       special: function (id) {

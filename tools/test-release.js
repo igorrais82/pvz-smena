@@ -146,11 +146,14 @@ check('игра спрашивает у магазина список покуп
 PVZ.pay.onNativePurchases(JSON.stringify([
   { productId: 'premium.adFree', purchaseId: 'p1', status: 'CONFIRMED', type: 'NON_CONSUMABLE' },
   { productId: 'premium.coins100', purchaseId: 'p2', status: 'CONFIRMED', type: 'CONSUMABLE' },
-  { productId: 'premium.dev', purchaseId: 'p3', status: 'CONFIRMED', type: 'NON_CONSUMABLE' }
+  { productId: 'premium.dev', purchaseId: 'p3', status: 'CONFIRMED', type: 'NON_CONSUMABLE' },
+  { productId: 'premium.plus', purchaseId: 'p4', status: 'CONFIRMED', type: 'NON_CONSUMABLE' },
+  { productId: 'premium.appPack', purchaseId: 'p5', status: 'CONFIRMED', type: 'NON_CONSUMABLE' }
 ]));
 check('неконсумируемый товар восстановлен', PVZ.state.premiumHas('adFree') === true && PVZ.state.premiumHas('dev') === true);
 check('монеты не восстанавливаются', (PVZ.state.premium().coins || 0) === 0, String(PVZ.state.premium().coins));
-check('срок Плюса не восстанавливается', PVZ.state.premiumHasPlus() === false);
+check('ПВЗ Плюс навсегда восстанавливается', PVZ.state.premiumHas('plus') === true && PVZ.state.premiumHasPlus() === true);
+check('набор приложений восстанавливается', PVZ.state.premiumHas('appPack') === true && PVZ.state.hasApp('snake') === true);
 check('витрина сообщает о восстановлении', /Восстановлены покупки/.test(restoreUi.msg || ''), restoreUi.msg);
 
 /* Согласие на персонализацию рекламы: по умолчанию выключено */
