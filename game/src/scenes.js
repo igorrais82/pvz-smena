@@ -1081,6 +1081,12 @@
       var base = st.phase === 'day' ? 1.38 : st.phase === 'evening' ? 1.0 : 0.8;
       return base * ((st.dayMod && st.dayMod.time) || 1);
     }
+    /* Активен ли дневной бонус из Premium store (тихая смена, чаевые, спокойная очередь). */
+    function tempDayActive(key) {
+      var pr = PVZ.state.premium && PVZ.state.premium();
+      var dayNow = (PVZ.state.data && PVZ.state.data.day) || st.day;
+      return !!(pr && pr.temp && pr.temp[key] === dayNow);
+    }
     function ordersIn(state) { return st.orders.filter(function (o) { return o.state === state; }); }
     function storedOrders() { return ordersIn('stored'); }
     function supplyOrders() { return ordersIn('new'); }
@@ -2917,7 +2923,8 @@
       if (mood.id === 'grumpy') chance -= 0.12;
       if (Math.random() < chance) {
         var mod = st.dayMod || DAY_MODS[0];
-        var tipMult = (mod.tip || 1) * (st.rush && st.rush.on ? 1.4 : 1) * (st.combo >= 5 ? 1.1 : 1);
+        var tipMult = (mod.tip || 1) * (st.rush && st.rush.on ? 1.4 : 1) * (st.combo >= 5 ? 1.1 : 1) *
+          (tempDayActive('tipsDay') ? 1.3 : 1);
         var tip = Math.round(TARIFF.tip * mood.tip * (st.mods.tip || 1) * tipMult);
         PVZ.state.addMoney(tip);
         st.stats.revenue += tip;
@@ -7343,9 +7350,11 @@
     function triggerEvent() {
       if (st.qte || st.dlg || st.terminal || st.phone || st.laptop) return;
       if (st.threat) return;
+      var quietToday = tempDayActive('quietDay');
       var pool = EVENTS.filter(function (e) {
         if (e.minDay && st.day < e.minDay) return false;
         if (e.id === 'review_bomb' && st.reviewBombDay === st.day) return false;
+        if (quietToday && (e.id === 'bandit' || e.id === 'sick' || e.id === 'fire')) return false;
         return true;
       });
       var total = 0;
@@ -7798,7 +7807,7 @@
       if (st.customer) {
         var c = st.customer;
         c.atT = (c.atT || 0) + dt;
-        if (c.arrived && !st.dev.patience) c.patience -= c.patienceRate * dt;
+        if (c.arrived && !st.dev.patience) c.patience -= c.patienceRate * dt * (tempDayActive('calmDay') ? 0.78 : 1);
         if (c.patience <= 0) {
           if (c.kind === 'shady') leaveShady(c);
           else if (c.kind === 'npc') {
@@ -7812,7 +7821,7 @@
         cq.waitT += dt;
         if (!st.dev.patience) {
           if (cq.kind === 'npc') cq.patience = Math.max(0.3, cq.patience - 0.0012 * dt);
-          else cq.patience = Math.max(0.08, cq.patience - 0.0026 * patienceScale(st.day) * dt / sys.mood(cq.mood).patience * PVZ.state.patienceFactor());
+          else cq.patience = Math.max(0.08, cq.patience - 0.0026 * patienceScale(st.day) * dt / sys.mood(cq.mood).patience * PVZ.state.patienceFactor() * (tempDayActive('calmDay') ? 0.78 : 1));
         }
       });
       return left;

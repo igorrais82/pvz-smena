@@ -2080,13 +2080,14 @@
 
   /* =========================================================
      PREMIUM STORE — витрина доната (ноутбук → Premium)
-     Четыре полки: донат навсегда, награды за рекламу/монеты, режимы и паки монет.
+     Пять полок: донат навсегда, награды за рекламу/монеты, бонусы, режимы и паки монет.
      Платить можно монетами (реклама) или рублями через PVZ.pay.
      По умолчанию платёж демонстрационный: деньги не списываются.
      ========================================================= */
   apps.PREMIUM_TABS = [
     { id: 'donate', label: 'Донат' },
     { id: 'rewards', label: 'Награды' },
+    { id: 'bonus', label: 'Бонусы' },
     { id: 'modes', label: 'Режимы' },
     { id: 'coins', label: 'Монеты' }
   ];
@@ -2167,14 +2168,40 @@
     {
       id: 'hint', tab: 'rewards', kind: 'trial', trial: 'hint',
       name: 'Подсказка сыщика', glyph: '🔎', color: '#5b7fb0',
-      ad: true, repeat: true, badge: 'ЗА РЕКЛАМУ', badgeColor: '#5b7fb0',
+      coins: 35, ad: true, repeat: true, badge: 'ЗА РЕКЛАМУ', badgeColor: '#5b7fb0',
       desc: 'Намёк на один ещё не найденный секрет ПВЗ.'
     },
     {
       id: 'secondChance', tab: 'rewards', kind: 'trial', trial: 'secondChance',
       name: 'Второй шанс', glyph: '🛡', color: '#3f9c6a',
-      ad: true, repeat: true, badge: 'ЗА РЕКЛАМУ', badgeColor: '#3f9c6a',
+      coins: 25, ad: true, repeat: true, badge: 'ЗА РЕКЛАМУ', badgeColor: '#3f9c6a',
       desc: 'Один провал мини-игры сегодня можно переиграть.'
+    },
+
+    /* ---- бонусы за монеты: временные усилители на день ---- */
+    {
+      id: 'plus7', tab: 'bonus', kind: 'trial', trial: 'plus', trialValue: 7,
+      name: 'ПВЗ Плюс · 7 дней', glyph: '★', color: '#3f9c6a',
+      coins: 240, repeat: true, badge: '7 ДНЕЙ', badgeColor: '#3f9c6a',
+      desc: 'Подарок +15 монет в день, +1 к рекламе и −20% на награды.'
+    },
+    {
+      id: 'quiet', tab: 'bonus', kind: 'trial', trial: 'quiet',
+      name: 'Тихая смена', glyph: '🕊', color: '#5aa877',
+      coins: 40, repeat: true, badge: 'СЕГОДНЯ', badgeColor: '#5aa877',
+      desc: 'Сегодня в ПВЗ не будет грабителей, пожаров и обмороков.'
+    },
+    {
+      id: 'tips', tab: 'bonus', kind: 'trial', trial: 'tips',
+      name: 'Щедрые чаевые', glyph: '🪙', color: '#d9b24a',
+      coins: 30, repeat: true, badge: '+30%', badgeColor: '#d9b24a',
+      desc: 'Чаевые покупателей +30% до конца дня.'
+    },
+    {
+      id: 'calm', tab: 'bonus', kind: 'trial', trial: 'calm',
+      name: 'Спокойная очередь', glyph: '⏳', color: '#6a9ac9',
+      coins: 35, repeat: true, badge: '−22%', badgeColor: '#6a9ac9',
+      desc: 'Терпение покупателей убывает на 22% медленнее до конца дня.'
     },
 
     /* ---- монеты за рубли ---- */
@@ -2238,6 +2265,7 @@
     return apps.PREMIUM_ITEMS.filter(function (it) {
       if (it.tab !== t || it.hidden) return false;
       if (!apps.premiumCanPay() && (it.kind === 'donate' || it.kind === 'coins')) return false;
+      if (it.id === 'plus7' && PVZ.state.premium && PVZ.state.premium().plusEver) return false;
       return true;
     });
   };
@@ -2279,7 +2307,7 @@
     var topBtn = canPay ? { x: b.x + b.w - 152, y: b.y + 5, w: 142, h: 30 } : null;
     var tabY = b.y + 48, tabH = 24;
     var tabDefs = apps.PREMIUM_TABS.filter(function (tb) {
-      return canPay || tb.id === 'rewards' || tb.id === 'modes';
+      return canPay || tb.id === 'rewards' || tb.id === 'bonus' || tb.id === 'modes';
     });
     var tabs = tabDefs.map(function (tb, i) {
       return { id: tb.id, label: tb.label, rect: { x: b.x + i * 128, y: tabY, w: 120, h: tabH } };
@@ -2483,6 +2511,21 @@
         psc.temp.secondChanceDay = (PVZ.state.data && PVZ.state.data.day) || 1;
         PVZ.state.save();
         msg = 'Второй шанс активен до конца дня: один провал мини-игры можно переиграть.';
+      } else if (it.trial === 'plus') {
+        var plusLeft = PVZ.state.premiumPlus(it.trialValue || 7);
+        msg = 'ПВЗ Плюс активен ещё ' + plusLeft + ' дн.: подарок, бонус к рекламе и скидка на награды.';
+      } else if (it.trial === 'quiet') {
+        PVZ.state.premium().temp.quietDay = day;
+        PVZ.state.save();
+        msg = 'Тихая смена: сегодня без грабителей, пожаров и обмороков.';
+      } else if (it.trial === 'tips') {
+        PVZ.state.premium().temp.tipsDay = day;
+        PVZ.state.save();
+        msg = 'Щедрые чаевые: +30% к чаевым до конца дня.';
+      } else if (it.trial === 'calm') {
+        PVZ.state.premium().temp.calmDay = day;
+        PVZ.state.save();
+        msg = 'Спокойная очередь: терпение покупателей падает на 22% медленнее до конца дня.';
       } else {
         var untilDay = day + Math.max(1, it.trialValue || 2) - 1;
         var tkey = it.trial === 'skin' ? 'skinUntilDay' : it.trial + 'UntilDay';
@@ -2542,6 +2585,13 @@
     }
     var p = PVZ.state.premium();
     if (currency === 'coins' && !it.free) {
+      var dayNow = (PVZ.state.data && PVZ.state.data.day) || 1;
+      var sameDayKeys = { quiet: 'quietDay', tips: 'tipsDay', calm: 'calmDay', secondChance: 'secondChanceDay' };
+      var sameDayBlock = { quiet: 'Тихая смена', tips: 'Щедрые чаевые', calm: 'Спокойная очередь', secondChance: 'Второй шанс' };
+      if (it.trial === 'plus' && p.plusEver) return { ok: false, msg: 'ПВЗ Плюс уже открыт навсегда.' };
+      if (sameDayKeys[it.trial] && p.temp[sameDayKeys[it.trial]] === dayNow) {
+        return { ok: false, msg: sameDayBlock[it.trial] + ' уже активны сегодня.' };
+      }
       var price = apps.premiumCoins(it);
       if (!price) return { ok: false, msg: 'Этот товар нельзя купить за монеты.' };
       if (p.coins < price) return { ok: false, msg: 'Не хватает монет: нужно ' + price + ', есть ' + p.coins + '.' };
@@ -2679,6 +2729,14 @@
   apps.premiumWatchAd = function (id, ui) {
     var it = apps.premiumItem(id);
     if (!it || it.kind !== 'trial') return;
+    if (id === 'secondChance') {
+      var psc0 = PVZ.state.premium();
+      var dsc0 = (PVZ.state.data && PVZ.state.data.day) || 1;
+      if (psc0 && psc0.temp && psc0.temp.secondChanceDay === dsc0) {
+        apps.premiumNotify(ui, 'Второй шанс уже активен сегодня.');
+        return;
+      }
+    }
     if (PVZ.ads && PVZ.ads.available()) {
       if (ui && ui.adLoading) return;
       if (ui) ui.adLoading = true;
@@ -2878,6 +2936,17 @@
         var psc0 = PVZ.state.premium();
         var dayNow = (PVZ.state.data && PVZ.state.data.day) || 1;
         if (psc0 && psc0.temp && psc0.temp.secondChanceDay === dayNow) status = 'Активно сегодня';
+      } else if (it.trial === 'plus') {
+        var plusDays = PVZ.state.premiumPlusDays();
+        if (plusDays > 0) status = 'Плюс ещё ' + plusDays + ' дн.';
+      } else if (it.trial === 'quiet' || it.trial === 'tips' || it.trial === 'calm') {
+        var ptemp = PVZ.state.premium();
+        var dayT = (PVZ.state.data && PVZ.state.data.day) || 1;
+        if (ptemp && ptemp.temp) {
+          if (it.trial === 'quiet' && ptemp.temp.quietDay === dayT) status = 'Тихая смена сегодня';
+          else if (it.trial === 'tips' && ptemp.temp.tipsDay === dayT) status = 'Чаевые +30% сегодня';
+          else if (it.trial === 'calm' && ptemp.temp.calmDay === dayT) status = 'Очередь спокойнее сегодня';
+        }
       } else {
         var mdays = PVZ.state.modeDaysLeft(it.trial);
         if (mdays > 0) status = 'Активно ещё ' + mdays + ' смен';

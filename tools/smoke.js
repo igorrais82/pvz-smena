@@ -1675,7 +1675,7 @@ PVZ.input.down = false;
 // --- донат: три раздела, постоянные покупки и урезанные награды
 {
   const P = PVZ.apps;
-  check('донат разделён на четыре полки', P.PREMIUM_TABS.map((t) => t.id).join(',') === 'donate,rewards,modes,coins');
+  check('донат разделён на пять полок', P.PREMIUM_TABS.map((t) => t.id).join(',') === 'donate,rewards,bonus,modes,coins');
   check('постоянный донат на месте', ['adFree', 'dev', 'plus', 'appPack', 'skinPack'].every((id) => {
     const it = P.premiumItem(id);
     return it && it.tab === 'donate' && it.rub > 0 && !it.coins;
@@ -1688,9 +1688,13 @@ PVZ.input.down = false;
     const it = P.premiumItem(id);
     return it && it.tab === 'rewards' && it.coins > 0 && it.ad && !it.rub && it.repeat;
   }));
-  check('подсказка и второй шанс — только за рекламу', ['hint', 'secondChance'].every((id) => {
+  check('подсказка и второй шанс — за монеты или рекламу', ['hint', 'secondChance'].every((id) => {
     const it = P.premiumItem(id);
-    return it && it.tab === 'rewards' && it.kind === 'trial' && it.ad && !it.coins && !it.rub && it.repeat;
+    return it && it.tab === 'rewards' && it.kind === 'trial' && it.ad && it.coins > 0 && !it.rub && it.repeat;
+  }));
+  check('бонусы за монеты появились на отдельной полке', ['plus7', 'quiet', 'tips', 'calm'].every((id) => {
+    const it = P.premiumItem(id);
+    return it && it.tab === 'bonus' && it.kind === 'trial' && it.coins > 0 && !it.ad && !it.rub && it.repeat;
   }));
   check('пробные режимы живут на полке режимов', ['catChaosTrial', 'zombieTrial'].every((id) => {
     const it = P.premiumItem(id);
@@ -1725,10 +1729,13 @@ PVZ.input.down = false;
 
   // ПВЗ Плюс и набор приложений
   PVZ.state.newGame();
+  PVZ.state.data.premium = PVZ.state.fresh().premium;
   const adBase = P.premiumAdGain();
   P.premiumGrant('plus', null);
   check('ПВЗ Плюс открывается навсегда', PVZ.state.premiumHas('plus') && PVZ.state.premiumHasPlus() && P.premiumAdGain() === adBase + 1,
     'adGain=' + P.premiumAdGain());
+  check('после «Плюса навсегда» карточка Плюса на 7 дней скрывается',
+    P.premiumTabItems('bonus').every((it) => it.id !== 'plus7'));
   const plusPrice = P.premiumCoins(P.premiumItem('dev10'));
   check('ПВЗ Плюс даёт скидку на награды за монеты', P.premiumDiscount() === 0.8 && plusPrice < P.premiumItem('dev10').coins,
     P.premiumDiscount() + ' / ' + plusPrice);
@@ -1755,8 +1762,30 @@ PVZ.input.down = false;
   P.premiumGrant('hint', hintUi2);
   check('когда все секреты найдены, подсказка не тратится впустую', !hintUi2.modal, JSON.stringify(hintUi2.modal));
 
+  // монеты в Premium store: дневные бонусы и ПВЗ Плюс на 7 дней
+  PVZ.state.newGame();
+  PVZ.state.data.premium = PVZ.state.fresh().premium;
+  PVZ.state.premiumCoins(2000);
+  const bonusDay = PVZ.state.data.day;
+  const quietRes = P.premiumBuy('quiet', 'coins', null);
+  check('тихая смена покупается за монеты',
+    quietRes.ok && PVZ.state.premium().temp.quietDay === bonusDay, JSON.stringify(quietRes));
+  check('тихая смена не продаётся дважды за день', P.premiumBuy('quiet', 'coins', null).ok === false);
+  const tipsRes = P.premiumBuy('tips', 'coins', null);
+  const calmRes = P.premiumBuy('calm', 'coins', null);
+  check('щедрые чаевые и спокойная очередь покупаются за монеты',
+    tipsRes.ok && calmRes.ok && PVZ.state.premium().temp.tipsDay === bonusDay &&
+    PVZ.state.premium().temp.calmDay === bonusDay, JSON.stringify([tipsRes, calmRes]));
+  const plus7Res = P.premiumBuy('plus7', 'coins', null);
+  check('ПВЗ Плюс на 7 дней покупается за монеты',
+    plus7Res.ok && PVZ.state.premiumHasPlus() && PVZ.state.premiumPlusDays() >= 6,
+    JSON.stringify({ res: plus7Res, days: PVZ.state.premiumPlusDays() }));
+  check('ПВЗ Плюс на 7 дней можно продлить — карточка остаётся в бонусах',
+    P.premiumTabItems('bonus').some((it) => it.id === 'plus7'));
+
   // второй шанс: провал мини-игры переигрывается один раз за день
   PVZ.state.newGame();
+  PVZ.state.data.premium = PVZ.state.fresh().premium;
   PVZ.state.data.day = 3;
   P.premiumGrant('secondChance', null);
   check('второй шанс активен до конца дня', PVZ.state.premium().temp.secondChanceDay === 3);
@@ -1982,5 +2011,5 @@ if (errors.length) {
   errors.slice(0, 14).forEach((e) => console.log(' - ' + e));
   process.exit(1);
 }
-console.log('OK: сцены, живой рейтинг, подписи без цифр, отложенные последствия, бесконечный режим, сюжет мафии (куратор, ящик, услуга, улики, 5 концов), события дня, финал, магазин, Banana store, кот, живые покупатели, сюжетные знакомые, мессенджер с выбором ответов, пятнадцать постоянных персонажей с личными историями, коллекция посетителей, рекомендации, кривая толпы, забытые посылки, живые выдачи с примеркой, девять особых гостей смен, четыре раздела витрины, «Второй шанс», мобильные диалоги и мета-прогресс работают');
+console.log('OK: сцены, живой рейтинг, подписи без цифр, отложенные последствия, бесконечный режим, сюжет мафии (куратор, ящик, услуга, улики, 5 концов), события дня, финал, магазин, Banana store, кот, живые покупатели, сюжетные знакомые, мессенджер с выбором ответов, пятнадцать постоянных персонажей с личными историями, коллекция посетителей, рекомендации, кривая толпы, забытые посылки, живые выдачи с примеркой, девять особых гостей смен, пять разделов витрины, бонусы за монеты, «Второй шанс», мобильные диалоги и мета-прогресс работают');
 

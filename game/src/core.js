@@ -844,7 +844,8 @@
       if (typeof p.modes.catChaos !== 'boolean') p.modes.catChaos = false;
       if (typeof p.modes.zombie !== 'boolean') p.modes.zombie = false;
       if (!p.temp || typeof p.temp !== 'object') p.temp = {};
-      ['devUntil', 'catChaosUntilDay', 'zombieUntilDay', 'skinUntilDay', 'secondChanceDay'].forEach(function (k) {
+      ['devUntil', 'catChaosUntilDay', 'zombieUntilDay', 'skinUntilDay', 'secondChanceDay',
+        'quietDay', 'tipsDay', 'calmDay'].forEach(function (k) {
         if (typeof p.temp[k] !== 'number') p.temp[k] = 0;
       });
       if (!p.skins || typeof p.skins !== 'object') p.skins = {};
