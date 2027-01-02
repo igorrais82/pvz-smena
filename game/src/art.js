@@ -7411,6 +7411,37 @@
     return h > 0 ? (h + ' ч ' + m + ' м') : (m + ' м');
   }
 
+  function hudClockStyle(remMin, warn, bad) {
+    if (remMin <= 30) return { bg: 'rgba(184,86,74,0.20)', border: 'rgba(184,86,74,0.72)', fg: bad, rem: bad };
+    if (remMin <= 60) return { bg: 'rgba(181,101,42,0.18)', border: 'rgba(181,101,42,0.72)', fg: warn, rem: warn };
+    return { bg: 'rgba(201,162,39,0.26)', border: 'rgba(154,106,31,0.62)', fg: '#7a5418', rem: '#6b5a45' };
+  }
+
+  function drawHudClockBadge(ctx, x, y, w, h, timeStr, fs, style, t, remMin) {
+    var alpha = remMin <= 15 ? 0.6 + 0.4 * Math.sin((t || 0) * 5) : 1;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    var rad = Math.min(12, h / 2);
+    fillRR(ctx, x, y, w, h, rad, style.bg);
+    strokeRR(ctx, x, y, w, h, rad, style.border, 1.4);
+    var r = Math.max(4.5, h * 0.23);
+    var cx = x + 9 + r, cy = y + h / 2;
+    ctx.strokeStyle = style.fg;
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx, cy - r * 0.58);
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + r * 0.48, cy + r * 0.18);
+    ctx.stroke();
+    txt(ctx, timeStr, x + w - 7, cy + fs * art.textScale * 0.36, fs, style.fg, 800, 'right');
+    ctx.restore();
+  }
+
   function drawHUDCompact(ctx, o) {
     // В диалоге на телефоне HUD только мешает: лист тетради занимает экран.
     if (o.dialog) return;
@@ -7434,20 +7465,20 @@
     // день, место и часы смены
     var dayStr = 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : '');
     var daySize = o.winDay && o.day > 9 ? 24 : 26;
-    txt(ctx, dayStr, 36, 46, daySize, ink, 800);
-    if (o.endless) txt(ctx, '∞', 36 + txtW(ctx, dayStr, daySize, 800) + 8, 46, 21, money, 800);
-    var subm = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, o.clock != null ? 146 : 240, 15, 700, 11);
-    txt(ctx, subm.text, 36, 70, subm.size, sub, 700);
+    txt(ctx, dayStr, 36, 43, daySize, ink, 800);
+    if (o.endless) txt(ctx, '∞', 36 + txtW(ctx, dayStr, daySize, 800) + 8, 43, 21, money, 800);
+    var subm = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, o.clock != null ? 136 : 240, 15, 700, 11);
+    txt(ctx, subm.text, 36, 69, subm.size, sub, 700);
     if (o.clock != null) {
       var closeMin = o.closeAt != null ? o.closeAt : 21 * 60 + 30;
       var remMin = Math.max(0, Math.ceil(closeMin - o.clock));
-      var remCol = remMin <= 30 ? bad : remMin <= 60 ? warn : '#5a6a78';
-      txt(ctx, U.fmtTime(o.clock), 282, 70, 17, ink, 800, 'right');
+      var clockStyle = hudClockStyle(remMin, warn, bad);
+      drawHudClockBadge(ctx, 182, 52, 100, 27, U.fmtTime(o.clock), 15, clockStyle, o.t, remMin);
       var remFit = fitTxt(ctx, 'ДО КОНЦА СМЕНЫ ' + hudRemainingText(remMin), 264, 13, 800, 9);
-      var remAlpha = remMin <= 15 ? 0.55 + 0.45 * Math.sin((o.t || 0) * 5) : 1;
+      var remAlpha = remMin <= 15 ? 0.6 + 0.4 * Math.sin((o.t || 0) * 5) : 1;
       ctx.save();
       ctx.globalAlpha = remAlpha;
-      txt(ctx, remFit.text, 36, 91, remFit.size, remCol, 800);
+      txt(ctx, remFit.text, 36, 94, remFit.size, clockStyle.rem, 800);
       ctx.restore();
     }
 
@@ -7602,18 +7633,18 @@
     if (o.endless) txt(ctx, '∞', 236, 45, 20, money, 800, 'right');
     var hudName = (PVZ.state && PVZ.state.title) ? PVZ.state.title() : 'ПВЗ №14';
     var clockShown = o.clock != null;
-    var hudNameFit = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, clockShown ? 132 : 200, 11, 700, 8);
+    var hudNameFit = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, clockShown ? 106 : 200, 11, 700, 8);
     txt(ctx, hudNameFit.text, 40, 66, hudNameFit.size, sub, 700);
     if (clockShown) {
       var closeAtMin = o.closeAt != null ? o.closeAt : 21 * 60 + 30;
       var leftMin = Math.max(0, Math.ceil(closeAtMin - o.clock));
-      var leftCol = leftMin <= 30 ? bad : leftMin <= 60 ? warn : sub;
-      txt(ctx, U.fmtTime(o.clock), 236, 66, 16, ink, 800, 'right');
+      var clockStyle = hudClockStyle(leftMin, warn, bad);
+      drawHudClockBadge(ctx, 154, 51, 82, 24, U.fmtTime(o.clock), 14, clockStyle, o.t, leftMin);
       var leftFit = fitTxt(ctx, 'ДО КОНЦА СМЕНЫ ' + hudRemainingText(leftMin), 196, 10.5, 800, 8);
-      var leftAlpha = leftMin <= 15 ? 0.55 + 0.45 * Math.sin((o.t || 0) * 5) : 1;
+      var leftAlpha = leftMin <= 15 ? 0.6 + 0.4 * Math.sin((o.t || 0) * 5) : 1;
       ctx.save();
       ctx.globalAlpha = leftAlpha;
-      txt(ctx, leftFit.text, 40, 86, leftFit.size, leftCol, 800);
+      txt(ctx, leftFit.text, 40, 86, leftFit.size, clockStyle.rem, 800);
       ctx.restore();
     }
 
