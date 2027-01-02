@@ -101,11 +101,12 @@
     if (G.paused) {
       PVZ.audio.ui();
       G.pauseBtns = [
-        { id: 'resume', rect: { x: 490, y: 262, w: 300, h: 56 }, label: 'Продолжить' },
-        { id: 'sound', rect: { x: 490, y: 326, w: 300, h: 46 }, label: (PVZ.state.data && PVZ.state.data.settings.sound) ? 'Звук: вкл' : 'Звук: выкл' },
-        { id: 'diff', rect: { x: 490, y: 380, w: 300, h: 46 }, label: 'Режим: ' + (PVZ.state.isCalm() ? 'спокойный' : 'обычный') },
-        { id: 'ads', rect: { x: 490, y: 434, w: 300, h: 46 }, label: (PVZ.ads && PVZ.ads.consent && PVZ.ads.consent()) ? 'Реклама: персональная' : 'Реклама: обезличенная' },
-        { id: 'menu', rect: { x: 490, y: 488, w: 300, h: 46 }, label: 'Сохранить и в меню' }
+        { id: 'resume', rect: { x: 490, y: 252, w: 300, h: 52 }, label: 'Продолжить' },
+        { id: 'sound', rect: { x: 490, y: 314, w: 300, h: 42 }, label: (PVZ.state.data && PVZ.state.data.settings.sound) ? 'Звук: вкл' : 'Звук: выкл' },
+        { id: 'diff', rect: { x: 490, y: 362, w: 300, h: 42 }, label: 'Режим: ' + (PVZ.state.isCalm() ? 'спокойный' : 'обычный') },
+        { id: 'ads', rect: { x: 490, y: 410, w: 300, h: 42 }, label: (PVZ.ads && PVZ.ads.consent && PVZ.ads.consent()) ? 'Реклама: персональная' : 'Реклама: обезличенная' },
+        { id: 'sign', rect: { x: 490, y: 458, w: 300, h: 42 }, label: 'Вывеска: ' + (PVZ.state.signStyle() === 'lightbox' ? 'лайтбокс' : 'неон') },
+        { id: 'menu', rect: { x: 490, y: 506, w: 300, h: 42 }, label: 'Сохранить и в меню' }
       ];
       G.persist();
     }
@@ -153,9 +154,9 @@
     PVZ.art.txt(ctx, 'ПАУЗА', 640, 232, 34, '#7a3b2e', 800, 'center');
     G.pauseBtns.forEach(function (b) {
       var hov = U.hit(b.rect, PVZ.input.x, PVZ.input.y) && !PVZ.input.touch;
-      PVZ.art.button(ctx, b.rect, b.label, { hover: hov, size: 20, paper: true });
+      PVZ.art.button(ctx, b.rect, b.label, { hover: hov, size: b.id === 'resume' ? 20 : 18, paper: true });
     });
-    PVZ.art.txt(ctx, 'Смена сохраняется автоматически — можно закрыть игру', 640, 566, 13, 'rgba(70,82,92,0.65)', 600, 'center');
+    PVZ.art.txt(ctx, 'Смена сохраняется автоматически — можно закрыть игру', 640, 570, 13, 'rgba(70,82,92,0.65)', 600, 'center');
     ctx.restore();
   };
 
@@ -183,6 +184,11 @@
             PVZ.ads.setConsent(!PVZ.ads.consent());
             b.label = PVZ.ads.consent() ? 'Реклама: персональная' : 'Реклама: обезличенная';
           }
+        } else if (b.id === 'sign') {
+          var nextStyle = PVZ.state.signStyle() === 'lightbox' ? 'neon' : 'lightbox';
+          if (PVZ.state.data && PVZ.state.data.settings) PVZ.state.data.settings.signStyle = nextStyle;
+          b.label = 'Вывеска: ' + (nextStyle === 'lightbox' ? 'лайтбокс' : 'неон');
+          G.persist();
         }
         return;
       }

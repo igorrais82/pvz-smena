@@ -334,7 +334,7 @@
         totals: { days: 0, served: 0, complaints: 0, earned: 0, returns: 0, bestRating: 0, minigame: 0 },
         // difficulty: 'calm' — доступный режим для новых игроков, 'normal' — как задумано.
         // quickStart: первый день начинается с готового зала и короткого обучения выдаче.
-        settings: { sound: true, hints: true, difficulty: 'calm', quickStart: true },
+        settings: { sound: true, hints: true, difficulty: 'calm', quickStart: true, signStyle: 'neon' },
         shift: null,
         // приложения на ноутбуке: магазин, телефон, Premium store и Мессенджер стоят сразу
         apps: ['appstore', 'phone', 'premium', 'chat'],
@@ -567,7 +567,7 @@
         this.data = Object.assign(this.fresh(), d);
         this.data.version = 3;
         var hadSettings = !!(d.settings && typeof d.settings === 'object');
-        this.data.settings = Object.assign({ sound: true, hints: true, difficulty: 'calm', quickStart: true }, d.settings || {});
+        this.data.settings = Object.assign({ sound: true, hints: true, difficulty: 'calm', quickStart: true, signStyle: 'neon' }, d.settings || {});
         // старые сохранения не знали про режимы: оставляем им привычную сложность
         if (!hadSettings || d.settings.difficulty == null) this.data.settings.difficulty = 'normal';
         if (!hadSettings || d.settings.quickStart == null) this.data.settings.quickStart = false;
@@ -783,6 +783,11 @@
     brandColor: function () {
       var c = this.data && this.data.pvzColor;
       return (c && /^#[0-9a-fA-F]{6}$/.test(c)) ? c : '#f2994a';
+    },
+
+    signStyle: function () {
+      var s = this.data && this.data.settings && this.data.settings.signStyle;
+      return s === 'lightbox' ? 'lightbox' : 'neon';
     },
 
     address: function () {

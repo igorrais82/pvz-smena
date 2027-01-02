@@ -3417,106 +3417,154 @@
     ctx.fillStyle = lampOn ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.18)';
     ctx.fill();
 
-    // фирменная 3D-неоновая вывеска
+    // фирменная вывеска: неоновые 3D-буквы на стене или световой короб
     var brandName = (PVZ.state && PVZ.state.title) ? PVZ.state.title() : 'ПВЗ №14';
     var brandColor = (PVZ.state && PVZ.state.brandColor) ? PVZ.state.brandColor() : P.accent;
     var sx = 420, sy = 96, sw = 440, sh = 86;
     var pulse = 0.86 + 0.14 * Math.sin((t || 0) * 2.4);
-    // крепления к стене
-    ctx.fillStyle = '#33261d';
-    ctx.fillRect(sx + 58, sy - 10, 10, 12);
-    ctx.fillRect(sx + sw - 68, sy - 10, 10, 12);
-    // мягкая тень на стене
-    ctx.save();
-    ctx.shadowColor = 'rgba(20,12,6,0.5)';
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetY = 12;
-    fillRR(ctx, sx + 5, sy + 7, sw, sh, 18, '#1a130e');
-    ctx.restore();
-    // торцевая часть корпуса — объём 3D
-    var signExt = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
-    signExt.addColorStop(0, '#3b2b20');
-    signExt.addColorStop(1, '#18100b');
-    fillRR(ctx, sx + 5, sy + 7, sw, sh, 18, signExt);
-    fillRR(ctx, sx + 2, sy + 3, sw, sh, 18, '#2a1e17');
-    // лицевая панель
-    var signFace = ctx.createLinearGradient(sx, sy, sx, sy + sh);
-    signFace.addColorStop(0, '#271c15');
-    signFace.addColorStop(0.55, '#16100c');
-    signFace.addColorStop(1, '#0f0b08');
-    fillRR(ctx, sx, sy, sw, sh, 18, signFace);
-    // верхний блик кромки
-    ctx.save();
-    ctx.globalAlpha = 0.35;
-    ctx.strokeStyle = 'rgba(255,240,210,0.8)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(sx + 22, sy + 4);
-    ctx.lineTo(sx + sw - 22, sy + 4);
-    ctx.stroke();
-    ctx.restore();
-    // неоновая рамка с двойным свечением
-    ctx.save();
-    ctx.shadowColor = brandColor;
-    ctx.shadowBlur = 24 * pulse;
-    strokeRR(ctx, sx + 8, sy + 8, sw - 16, sh - 16, 12, brandColor, 3);
-    ctx.shadowBlur = 8;
-    strokeRR(ctx, sx + 8, sy + 8, sw - 16, sh - 16, 12, 'rgba(255,248,232,0.75)', 1.2);
-    ctx.restore();
-    // неоновый логотип-коробка в круге
-    var icx = sx + 50, icy = sy + 39;
-    ctx.save();
-    ctx.shadowColor = brandColor;
-    ctx.shadowBlur = 20 * pulse;
-    ctx.beginPath();
-    ctx.arc(icx, icy, 29, 0, Math.PI * 2);
-    ctx.fillStyle = '#1a120e';
-    ctx.fill();
-    ctx.strokeStyle = brandColor;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
-    ctx.save();
-    ctx.translate(icx, icy);
-    ctx.beginPath();
-    ctx.moveTo(-13, -3); ctx.lineTo(-4, -12); ctx.lineTo(9, -12); ctx.lineTo(13, -3); ctx.closePath();
-    ctx.fillStyle = '#fff1d6';
-    ctx.fill();
-    ctx.fillStyle = brandColor;
-    ctx.fillRect(-13, -3, 26, 15);
-    ctx.fillStyle = 'rgba(255,255,255,0.28)';
-    ctx.fillRect(-13, -3, 26, 4);
-    ctx.fillStyle = 'rgba(255,248,232,0.75)';
-    ctx.fillRect(-2, -12, 4, 24);
-    ctx.restore();
-    // название пункта — главный крупный элемент: светящаяся 3D-плашка
-    var titleX = sx + 94, titleW = sw - 116;
-    var titleCx = titleX + titleW / 2;
-    var brandFit = fitTxt(ctx, brandName, 286, 22, 900, 12);
-    var brandW = Math.min(306, Math.max(142, txtW(ctx, brandFit.text, brandFit.size, 900) + 44));
-    var brandX = titleCx - brandW / 2, brandY = sy + 11, brandH = 34;
-    fillRR(ctx, brandX + 3, brandY + 4, brandW, brandH, 17, 'rgba(0,0,0,0.55)');
-    ctx.save();
-    ctx.shadowColor = brandColor;
-    ctx.shadowBlur = 20 * pulse;
-    fillRR(ctx, brandX, brandY, brandW, brandH, 17, brandColor);
-    ctx.restore();
-    strokeRR(ctx, brandX, brandY, brandW, brandH, 17, 'rgba(255,255,255,0.75)', 1.6);
-    ctx.fillStyle = 'rgba(255,255,255,0.28)';
-    ctx.fillRect(brandX + 12, brandY + 4, brandW - 24, 3);
-    var brandFs = brandFit.size * (art.textScale || 1);
-    var brandBase = brandY + brandH / 2 + brandFs * 0.32;
-    var brandFg = readableOn(brandColor);
-    txt(ctx, brandFit.text, titleCx + 1.5, brandBase + 2, brandFit.size, 'rgba(0,0,0,0.35)', 900, 'center');
-    txt(ctx, brandFit.text, titleCx, brandBase, brandFit.size, brandFg, 900, 'center');
-    // подпись «ПУНКТ ВЫДАЧИ ЗАКАЗОВ» — меньше и спокойнее, чтобы не спорить с названием
-    var signTitle = fitTxt(ctx, 'ПУНКТ ВЫДАЧИ ЗАКАЗОВ', titleW, 12, 800, 9);
-    ctx.save();
-    ctx.shadowColor = brandColor;
-    ctx.shadowBlur = 6 * pulse;
-    txt(ctx, signTitle.text, titleCx, sy + 64, signTitle.size, 'rgba(255,244,222,0.92)', 800, 'center');
-    ctx.restore();
-    txt(ctx, signTitle.text, titleCx, sy + 64, signTitle.size, '#fff4de', 800, 'center');
+    var signStyle = (PVZ.state && PVZ.state.signStyle) ? PVZ.state.signStyle() : 'neon';
+    if (signStyle === 'lightbox') {
+      // крепления
+      ctx.fillStyle = '#33261d';
+      ctx.fillRect(sx + 58, sy - 10, 10, 12);
+      ctx.fillRect(sx + sw - 68, sy - 10, 10, 12);
+      // тень и объёмный корпус
+      ctx.save();
+      ctx.shadowColor = 'rgba(20,12,6,0.45)';
+      ctx.shadowBlur = 22;
+      ctx.shadowOffsetY = 11;
+      fillRR(ctx, sx + 5, sy + 7, sw, sh, 18, '#3d2d20');
+      ctx.restore();
+      fillRR(ctx, sx + 2, sy + 3, sw, sh, 18, '#6b5540');
+      // светящаяся лицевая панель
+      var lbFace = ctx.createLinearGradient(sx, sy, sx, sy + sh);
+      lbFace.addColorStop(0, '#fffef7');
+      lbFace.addColorStop(0.55, '#fff6e4');
+      lbFace.addColorStop(1, '#efdcc0');
+      fillRR(ctx, sx, sy, sw, sh, 18, lbFace);
+      ctx.save();
+      ctx.shadowColor = brandColor;
+      ctx.shadowBlur = 22 * pulse;
+      strokeRR(ctx, sx + 2, sy + 2, sw - 4, sh - 4, 16, brandColor, 3);
+      ctx.restore();
+      strokeRR(ctx, sx + 2, sy + 2, sw - 4, sh - 4, 16, 'rgba(255,255,255,0.85)', 1.3);
+      // стеклянный блик
+      ctx.save();
+      rr(ctx, sx, sy, sw, sh, 18);
+      ctx.clip();
+      var lbGl = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
+      lbGl.addColorStop(0, 'rgba(255,255,255,0.55)');
+      lbGl.addColorStop(0.35, 'rgba(255,255,255,0.06)');
+      lbGl.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = lbGl;
+      ctx.beginPath();
+      ctx.moveTo(sx + 26, sy); ctx.lineTo(sx + 132, sy); ctx.lineTo(sx + 54, sy + sh); ctx.lineTo(sx, sy + sh);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      // цветная полоса у нижнего края
+      ctx.save();
+      ctx.shadowColor = brandColor;
+      ctx.shadowBlur = 10 * pulse;
+      fillRR(ctx, sx + 12, sy + sh - 10, sw - 24, 4, 2, brandColor);
+      ctx.restore();
+      // логотип-коробка в круге
+      var lbIcx = sx + 50, lbIcy = sy + 41;
+      ctx.save();
+      ctx.shadowColor = 'rgba(40,25,15,0.35)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 3;
+      ctx.beginPath();
+      ctx.arc(lbIcx, lbIcy, 27, 0, Math.PI * 2);
+      ctx.fillStyle = brandColor;
+      ctx.fill();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(lbIcx, lbIcy, 27, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(lbIcx, lbIcy);
+      ctx.fillStyle = '#fff8ea';
+      ctx.fillRect(-12, -3, 24, 15);
+      ctx.beginPath();
+      ctx.moveTo(-12, -3); ctx.lineTo(-4, -11); ctx.lineTo(4, -11); ctx.lineTo(12, -3); ctx.closePath();
+      ctx.fillStyle = '#ffe9c9';
+      ctx.fill();
+      ctx.fillStyle = 'rgba(210,170,110,0.55)';
+      ctx.fillRect(-2, -11, 4, 23);
+      ctx.restore();
+      // название пункта — крупно, тёмным по светящемуся полю
+      var lbTitleX = sx + 94, lbTitleW = sw - 116, lbCx = lbTitleX + lbTitleW / 2;
+      var lbBrand = fitTxt(ctx, brandName, lbTitleW, 27, 900, 12);
+      txt(ctx, lbBrand.text, lbCx + 1.5, sy + 42, lbBrand.size, 'rgba(70,45,25,0.18)', 900, 'center');
+      txt(ctx, lbBrand.text, lbCx, sy + 40, lbBrand.size, '#2a1c12', 900, 'center');
+      var lbSub = fitTxt(ctx, 'ПУНКТ ВЫДАЧИ ЗАКАЗОВ', lbTitleW, 12, 800, 9);
+      txt(ctx, lbSub.text, lbCx, sy + 63, lbSub.size, 'rgba(110,78,52,0.9)', 800, 'center');
+    } else {
+      // неоновые 3D-буквы прямо на стене, без общей плашки
+      ctx.save();
+      ctx.globalAlpha = 0.24 * pulse;
+      var ngGlow = ctx.createRadialGradient(640, 140, 20, 640, 140, 250);
+      ngGlow.addColorStop(0, brandColor);
+      ngGlow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = ngGlow;
+      ctx.fillRect(360, 60, 560, 220);
+      ctx.restore();
+      var ngFit = fitTxt(ctx, brandName, 430, 45, 900, 20);
+      var ngFs = ngFit.size * (art.textScale || 1);
+      var ngBase = sy + 50;
+      ctx.save();
+      ctx.font = '900 ' + ngFs.toFixed(2) + 'px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      // объёмная тень-торец букв
+      for (var ngE = 5; ngE >= 1; ngE--) {
+        ctx.fillStyle = ngE > 2 ? '#3a2214' : '#5b3a24';
+        ctx.fillText(ngFit.text, 640 + ngE * 0.9, ngBase + ngE * 1.15);
+      }
+      // неоновое свечение
+      ctx.save();
+      ctx.shadowColor = brandColor;
+      ctx.shadowBlur = 28 * pulse;
+      ctx.fillStyle = brandColor;
+      ctx.fillText(ngFit.text, 640, ngBase);
+      ctx.restore();
+      // светящаяся сердцевина букв
+      var ngFace = ctx.createLinearGradient(0, ngBase - ngFs * 0.85, 0, ngBase);
+      ngFace.addColorStop(0, '#fff9ec');
+      ngFace.addColorStop(0.42, '#ffe6bd');
+      ngFace.addColorStop(1, brandColor);
+      ctx.fillStyle = ngFace;
+      ctx.fillText(ngFit.text, 640, ngBase);
+      ctx.lineWidth = Math.max(1, ngFs * 0.025);
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.strokeText(ngFit.text, 640, ngBase);
+      ctx.restore();
+      // подпись с неоновыми линиями по бокам
+      var ngSub = fitTxt(ctx, 'ПУНКТ ВЫДАЧИ ЗАКАЗОВ', 360, 11, 800, 9);
+      var ngSubW = txtW(ctx, ngSub.text, ngSub.size, 800);
+      ctx.save();
+      ctx.shadowColor = brandColor;
+      ctx.shadowBlur = 6 * pulse;
+      txt(ctx, ngSub.text, 640, sy + 70, ngSub.size, '#6f4a33', 800, 'center');
+      ctx.restore();
+      ctx.save();
+      ctx.strokeStyle = brandColor;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = brandColor;
+      ctx.shadowBlur = 8 * pulse;
+      ctx.beginPath();
+      ctx.moveTo(640 - ngSubW / 2 - 30, sy + 66);
+      ctx.lineTo(640 - ngSubW / 2 - 12, sy + 66);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(640 + ngSubW / 2 + 12, sy + 66);
+      ctx.lineTo(640 + ngSubW / 2 + 30, sy + 66);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // постер «возврат» на стене справа
     fillRR(ctx, 846, 192, 158, 116, 6, '#fff8ec');
