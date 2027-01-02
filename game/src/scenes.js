@@ -1087,6 +1087,7 @@
       var dayNow = (PVZ.state.data && PVZ.state.data.day) || st.day;
       return !!(pr && pr.temp && pr.temp[key] === dayNow);
     }
+    function calmPatienceFactor() { return tempDayActive('calmDay') ? 0.78 : 1; }
     function ordersIn(state) { return st.orders.filter(function (o) { return o.state === state; }); }
     function storedOrders() { return ordersIn('stored'); }
     function supplyOrders() { return ordersIn('new'); }
@@ -2916,16 +2917,19 @@
       if (c) c.bubble = PVZ.serve ? PVZ.serve.handoffLine(order) : U.pick(['Спасибо!', 'О, быстро!', 'Отлично, спасибо.']);
     }
 
+    function tipMultiplier() {
+      var mod = st.dayMod || DAY_MODS[0];
+      return (mod.tip || 1) * (st.rush && st.rush.on ? 1.4 : 1) * (st.combo >= 5 ? 1.1 : 1) *
+        (tempDayActive('tipsDay') ? 1.3 : 1);
+    }
+
     function giveTip(c) {
       var mood = sys.mood(c.mood);
       var chance = 0.22 + Math.max(0, c.patience - 0.35) * 0.75;
       if (mood.id === 'vip') chance += 0.28;
       if (mood.id === 'grumpy') chance -= 0.12;
       if (Math.random() < chance) {
-        var mod = st.dayMod || DAY_MODS[0];
-        var tipMult = (mod.tip || 1) * (st.rush && st.rush.on ? 1.4 : 1) * (st.combo >= 5 ? 1.1 : 1) *
-          (tempDayActive('tipsDay') ? 1.3 : 1);
-        var tip = Math.round(TARIFF.tip * mood.tip * (st.mods.tip || 1) * tipMult);
+        var tip = Math.round(TARIFF.tip * mood.tip * (st.mods.tip || 1) * tipMultiplier());
         PVZ.state.addMoney(tip);
         st.stats.revenue += tip;
         st.stats.tips += tip;
@@ -7347,16 +7351,20 @@
       }
     }
 
-    function triggerEvent() {
-      if (st.qte || st.dlg || st.terminal || st.phone || st.laptop) return;
-      if (st.threat) return;
+    function eventPool() {
       var quietToday = tempDayActive('quietDay');
-      var pool = EVENTS.filter(function (e) {
+      return EVENTS.filter(function (e) {
         if (e.minDay && st.day < e.minDay) return false;
         if (e.id === 'review_bomb' && st.reviewBombDay === st.day) return false;
         if (quietToday && (e.id === 'bandit' || e.id === 'sick' || e.id === 'fire')) return false;
         return true;
       });
+    }
+
+    function triggerEvent() {
+      if (st.qte || st.dlg || st.terminal || st.phone || st.laptop) return;
+      if (st.threat) return;
+      var pool = eventPool();
       var total = 0;
       pool.forEach(function (e) { total += e.weight; });
       var r = Math.random() * total;
@@ -7512,6 +7520,9 @@
         });
         return st.qte;
       },
+      eventPool: function () { return eventPool().map(function (e) { return e.id; }); },
+      tipMult: function () { return tipMultiplier(); },
+      calmFactor: function () { return calmPatienceFactor(); },
       shady: function () { spawnCustomer('shady'); },
       /* особые гости и микросценки выдачи */
       special: function (id) {
@@ -7807,7 +7818,7 @@
       if (st.customer) {
         var c = st.customer;
         c.atT = (c.atT || 0) + dt;
-        if (c.arrived && !st.dev.patience) c.patience -= c.patienceRate * dt * (tempDayActive('calmDay') ? 0.78 : 1);
+        if (c.arrived && !st.dev.patience) c.patience -= c.patienceRate * dt * calmPatienceFactor();
         if (c.patience <= 0) {
           if (c.kind === 'shady') leaveShady(c);
           else if (c.kind === 'npc') {
@@ -7821,7 +7832,7 @@
         cq.waitT += dt;
         if (!st.dev.patience) {
           if (cq.kind === 'npc') cq.patience = Math.max(0.3, cq.patience - 0.0012 * dt);
-          else cq.patience = Math.max(0.08, cq.patience - 0.0026 * patienceScale(st.day) * dt / sys.mood(cq.mood).patience * PVZ.state.patienceFactor() * (tempDayActive('calmDay') ? 0.78 : 1));
+          else cq.patience = Math.max(0.08, cq.patience - 0.0026 * patienceScale(st.day) * dt / sys.mood(cq.mood).patience * PVZ.state.patienceFactor() * calmPatienceFactor());
         }
       });
       return left;

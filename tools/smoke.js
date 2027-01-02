@@ -1801,6 +1801,34 @@ PVZ.input.down = false;
     JSON.stringify({ same: qte1 === qte2, done: qte2 && qte2.done, res: scSt._qteTestResult }));
   qte2.finish(false);
   check('второй шанс тратится один раз', scSt._qteTestResult === false && scSt.qte === qte2);
+
+  // эффекты дневных бонусов: тихая смена, чаевые, спокойная очередь
+  PVZ.state.newGame();
+  PVZ.state.data.premium = PVZ.state.fresh().premium;
+  PVZ.state.data.day = 5;
+  PVZ.state.data.tutorialSeen = true;
+  const fxScene = PVZ.scenes.shift({ day: 5, phase: 'day' });
+  PVZ.game.trans = null;
+  PVZ.game.setScene(fxScene);
+  const fxSt = fxScene.debug.st;
+  fxSt.dayMod = { id: 'calm_tip_test', tip: 1, patience: 1, rating: 1, spawn: 1, supply: 0 };
+  const poolBefore = fxScene.debug.eventPool();
+  const tipsBefore = fxScene.debug.tipMult();
+  const calmBefore = fxScene.debug.calmFactor();
+  PVZ.state.premium().temp.quietDay = 5;
+  PVZ.state.premium().temp.tipsDay = 5;
+  PVZ.state.premium().temp.calmDay = 5;
+  const poolQuiet = fxScene.debug.eventPool();
+  check('тихая смена убирает грабителей, пожар и обморок',
+    ['bandit', 'sick', 'fire'].every((id) => poolBefore.indexOf(id) >= 0 && poolQuiet.indexOf(id) < 0) &&
+    poolQuiet.length >= 5,
+    JSON.stringify({ before: poolBefore, after: poolQuiet }));
+  check('щедрые чаевые поднимают множитель чаевых на 30%',
+    Math.abs(tipsBefore - 1) < 1e-6 && Math.abs(fxScene.debug.tipMult() - 1.3) < 1e-6,
+    tipsBefore + ' -> ' + fxScene.debug.tipMult());
+  check('спокойная очередь замедляет терпение на 22%',
+    calmBefore === 1 && Math.abs(fxScene.debug.calmFactor() - 0.78) < 1e-6,
+    calmBefore + ' -> ' + fxScene.debug.calmFactor());
 }
 
 // --- телефон: диалог покупателя — нижняя панель, а не окно на весь экран
