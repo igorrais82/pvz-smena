@@ -3794,6 +3794,45 @@
       var label = d.danger
         ? '⚠ ' + d.name + ' ' + (d.last || '') + ' буянит в зале'
         : '★ ' + d.name + ' ' + (d.last || '') + ' — ' + d.role;
+      var hint = 'Дождитесь его у стойки и нажмите на него — успокойте';
+      // на стеллаже верх занят вкладками и заголовком: баннер уходит в левую колонку
+      if (st.view === 'rack') {
+        var rw = 258, bx0 = 16, by0 = 108;
+        var labelSize = 13, hintSize = 10.5;
+        var lines = U.wrapLines(ctx, label, rw - 28, labelSize, 800);
+        var hintLines = d.danger ? U.wrapLines(ctx, hint, rw - 28, hintSize, 600) : [];
+        var lh = art.compact ? 21 : 18;
+        var hlh = art.compact ? 16 : 14;
+        var bh0 = 18 + lines.length * lh + (hintLines.length ? 4 + hintLines.length * hlh : 0) + 6;
+        art.paper(ctx, bx0, by0, rw, bh0, {
+          r: 16, step: 18, margin: false, torn: false, tape: false, shadow: 8, seed: 4.1
+        });
+        art.strokeRR(ctx, bx0, by0, rw, bh0, 16, d.danger ? 'rgba(184,86,74,0.6)' : 'rgba(120,95,70,0.4)', d.danger ? 2 : 1.2);
+        lines.forEach(function (ln, i) {
+          art.txt(ctx, ln, bx0 + 14, by0 + 24 + i * lh, labelSize, d.danger ? '#b8564a' : '#7a3b2e', 800);
+        });
+        hintLines.forEach(function (ln, i) {
+          art.txt(ctx, ln, bx0 + 14, by0 + 24 + lines.length * lh + 2 + i * hlh, hintSize, 'rgba(90,74,66,0.8)', 600);
+        });
+        return;
+      }
+      // на складе — компактная полоска над стеллажами, не задевая их таблички
+      if (st.view === 'warehouse') {
+        var ww = Math.min(780, art.txtW(ctx, label, 13, 800) + 50);
+        ww = Math.ceil(ww / 16) * 16;
+        var wx = 640 - ww / 2, wy = 102, wh = 40;
+        art.paper(ctx, wx, wy, ww, wh, {
+          r: 14, step: 18, margin: false, torn: false, tape: false, shadow: 8, seed: 4.1
+        });
+        art.strokeRR(ctx, wx, wy, ww, wh, 14, d.danger ? 'rgba(184,86,74,0.6)' : 'rgba(120,95,70,0.4)', d.danger ? 2 : 1.2);
+        var wf = art.fitTxt(ctx, label, ww - 28, 13, 800, 9);
+        art.txt(ctx, wf.text, 640, wy + 18, wf.size, d.danger ? '#b8564a' : '#7a3b2e', 800, 'center');
+        if (d.danger) {
+          var hf = art.fitTxt(ctx, hint, ww - 28, 9.5, 600, 7);
+          art.txt(ctx, hf.text, 640, wy + 33, hf.size, 'rgba(90,74,66,0.8)', 600, 'center');
+        }
+        return;
+      }
       var w = Math.min(640, art.txtW(ctx, label, 15, 800) + 50);
       w = Math.ceil(w / 16) * 16;
       var by = 104;
@@ -3806,7 +3845,7 @@
       var cx = bx + w / 2;
       art.txt(ctx, label, cx, by + 24, 15, d.danger ? '#b8564a' : '#7a3b2e', 800, 'center');
       if (d.danger) {
-        art.txt(ctx, 'Дождитесь его у стойки и нажмите на него — успокойте', cx, by + 46, 11, 'rgba(90,74,66,0.8)', 600, 'center');
+        art.txt(ctx, hint, cx, by + 46, 11, 'rgba(90,74,66,0.8)', 600, 'center');
       }
     }
 
@@ -8280,15 +8319,33 @@
         var bad = st.msgKind === 'bad', good = st.msgKind === 'good';
         var border = bad ? 'rgba(184,86,74,0.65)' : good ? 'rgba(79,122,67,0.55)' : 'rgba(120,95,70,0.4)';
         var pbg = bad ? '#f0dcd3' : good ? '#e6efdd' : '#f7f0dd';
-        var w = Math.min(920, art.txtW(ctx, st.msg, 16, 700) + 56);
+        var toastSize = art.compact ? 17 : 16;
+        var maxPaper = art.compact ? 1000 : 900;
+        var lines = U.wrapLines(ctx, st.msg, maxPaper - 56, toastSize, 700);
+        if (lines.length > 2) {
+          lines = lines.slice(0, 2);
+          lines[1] = lines[1].replace(/\s+\S*$/, '') + '…';
+        }
+        var maxLineW = lines.reduce(function (mx, ln) { return Math.max(mx, art.txtW(ctx, ln, toastSize, 700)); }, 0);
+        var w = Math.min(maxPaper, maxLineW + 56);
         w = Math.ceil(w / 16) * 16;
-        var toastY = art.compact ? 516 : 624;
-        art.paper(ctx, 640 - w / 2, toastY, w, 44, {
+        var lineH = art.compact ? 22 : 20;
+        var th = lines.length === 1 ? 44 : (art.compact ? 66 : 60);
+        // в видах со стеллажами/лотком внизу нижняя зона занята коробками,
+        // поэтому сообщение временно занимает полосу подсказки у самого края
+        var bottomZone = st.view === 'rack' || st.view === 'warehouse';
+        var toastY = bottomZone
+          ? (art.compact ? 708 - th : 712 - th)
+          : (art.compact ? 516 : 624);
+        art.paper(ctx, 640 - w / 2, toastY, w, th, {
           bg: pbg, r: 20, step: 18, margin: false, torn: false, shadow: 8, seed: 6.2
         });
-        art.strokeRR(ctx, 640 - w / 2, toastY, w, 44, 20, border, 1.6);
-        art.fillRR(ctx, 640 - w / 2 + 10, toastY + 9, 4, 26, 2, border);
-        art.txt(ctx, st.msg, 640, toastY + 28, art.compact ? 17 : 16, '#2f3a45', 700, 'center');
+        art.strokeRR(ctx, 640 - w / 2, toastY, w, th, 20, border, 1.6);
+        art.fillRR(ctx, 640 - w / 2 + 10, toastY + 9, 4, th - 18, 2, border);
+        var firstY = lines.length === 1 ? toastY + 28 : toastY + (art.compact ? 25 : 23);
+        lines.forEach(function (ln, i) {
+          art.txt(ctx, ln, 640, firstY + i * lineH, toastSize, '#2f3a45', 700, 'center');
+        });
         ctx.restore();
       }
 
