@@ -8289,6 +8289,11 @@
         }
       });
       if (st.hover && st.hover.id === 'customer') labelChip(ctx, st.hover.rect, st.hover.label, true);
+      // коробка на столе и касса: мягко подсвечиваем, когда с ними нужно действие
+      var parcelPrompt = parcelPromptText();
+      if (parcelPrompt) drawParcelPrompt(ctx, parcelPrompt);
+      var cashPrompt = cashPromptText();
+      if (cashPrompt) drawCashPrompt(ctx, cashPrompt);
 
       // HUD
       var cc = st.customer;
@@ -8510,6 +8515,80 @@
         return 'Совет: ' + h;
       }
       return h;
+    }
+
+    /* --- подсказка-подсветка для коробки на столе и кассы --- */
+    function parcelPromptText() {
+      if (st.view !== 'counter' || !st.held || !st.held.onTable || st.held.unpacked) return '';
+      if (st.dlg || st.qte || st.terminal || st.phone || st.laptop || st.unpack || st.moment || st.threat || st.arrest) return '';
+      if (!st.held.scanned) return st.scannerHeld ? 'Сканировать ' + st.held.code : 'Возьмите сканер';
+      return 'Вскрыть коробку';
+    }
+
+    function cashPromptText() {
+      if (st.view !== 'counter' || st.phase !== 'evening' || st.cashDone) return '';
+      if (st.dlg || st.qte || st.terminal || st.phone || st.laptop || st.unpack || st.moment || st.threat || st.arrest) return '';
+      return 'Снять кассу';
+    }
+
+    function drawActionPrompt(ctx, pp, text) {
+      var pulse = 0.55 + 0.45 * Math.sin(st.t * 4.2);
+      // мягкое свечение вокруг коробки
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,200,100,0.95)';
+      ctx.shadowBlur = 18 + 10 * pulse;
+      art.strokeRR(ctx, pp.x - 6, pp.y - 6, pp.w + 12, pp.h + 12, 12,
+        'rgba(255,214,121,' + (0.7 + 0.25 * pulse).toFixed(2) + ')', 3.5);
+      ctx.restore();
+      // бегущий пунктирный контур
+      ctx.save();
+      ctx.setLineDash([7, 6]);
+      ctx.lineDashOffset = -st.t * 26;
+      art.strokeRR(ctx, pp.x - 13, pp.y - 13, pp.w + 26, pp.h + 26, 16,
+        'rgba(255,236,180,' + (0.45 + 0.35 * pulse).toFixed(2) + ')', 2);
+      ctx.restore();
+      // стрелка-указатель над коробкой
+      var cx = pp.x + pp.w / 2;
+      var tipY = pp.y - 8 + Math.sin(st.t * 5) * 3;
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,200,100,0.9)';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#ffd479';
+      ctx.strokeStyle = 'rgba(90,50,20,0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, tipY - 14);
+      ctx.lineTo(cx + 12, tipY - 14);
+      ctx.lineTo(cx, tipY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      // плашка с действием
+      var size = 12;
+      var tw = art.txtW(ctx, text, size, 800);
+      var cw = Math.min(200, tw + 26);
+      var bx = cx - cw / 2;
+      if (bx < 404) bx = 404;
+      if (bx + cw > 640) bx = 640 - cw;
+      var by = tipY - 14 - 32;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.35)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+      art.fillRR(ctx, bx, by, cw, 26, 13, '#ffd479');
+      ctx.restore();
+      art.strokeRR(ctx, bx, by, cw, 26, 13, 'rgba(255,248,230,0.85)', 1.5);
+      var fit = art.fitTxt(ctx, text, cw - 18, size, 800, 8);
+      art.txt(ctx, fit.text, bx + cw / 2, by + 18, fit.size, '#2a1a10', 800, 'center');
+    }
+
+    function drawParcelPrompt(ctx, text) {
+      drawActionPrompt(ctx, art.LAYOUT.counter.parcelOnTable, text);
+    }
+
+    function drawCashPrompt(ctx, text) {
+      drawActionPrompt(ctx, art.LAYOUT.counter.cash, text);
     }
 
     /* --- мусор в зале: смятая коробка, пакет, бумажки, банка --- */
