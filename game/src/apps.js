@@ -1482,25 +1482,24 @@
     return list.length ? list[0].id : 'artem';
   }
 
-  function chatLayout(win, withId, page) {
+  function chatLayout(win, withId, scroll) {
     var b = screenBox(win);
     var left = { x: b.x, y: b.y, w: 228, h: b.h };
     var contacts = chatContacts();
     // контактов может стать много (постоянные покупатели дают номера):
-    // фиксированная высокая строка и страницы, чтобы список не вылезал
-    // за пределы левой колонки мессенджера
+    // список прокручивается по вертикали внутри левой колонки мессенджера
     var headerH = 30, rowH = 40;
-    var listH = b.h - headerH - 4;
-    var pageSize = Math.max(1, Math.floor((listH + 4) / rowH));
-    var pages = Math.max(1, Math.ceil(contacts.length / pageSize));
-    var pg = Math.max(0, Math.min(pages - 1, Math.floor(Number(page) || 0)));
-    var start = pg * pageSize;
-    var visible = contacts.slice(start, start + pageSize);
-    var rows = visible.map(function (c, i) {
-      return { x: left.x, y: left.y + headerH + i * rowH, w: left.w, h: rowH - 4, id: c.id, contact: c };
+    var list = { x: left.x, y: left.y + headerH, w: left.w, h: Math.max(1, b.h - headerH - 4) };
+    var totalH = Math.max(0, contacts.length * rowH - 4);
+    var maxScroll = Math.max(0, totalH - list.h);
+    var sc = U.clamp(Number(scroll) || 0, 0, maxScroll);
+    var rowW = left.w - (maxScroll > 0 ? 10 : 0);
+    var rows = [];
+    contacts.forEach(function (c, i) {
+      var y = list.y + i * rowH - sc;
+      if (y + rowH - 4 <= list.y || y >= list.y + list.h) return;
+      rows.push({ x: left.x, y: y, w: rowW, h: rowH - 4, id: c.id, contact: c, index: i });
     });
-    var prevPage = { x: left.x + left.w - 64, y: left.y + 4, w: 18, h: 18 };
-    var nextPage = { x: left.x + left.w - 22, y: left.y + 4, w: 18, h: 18 };
     var right = { x: b.x + 240, y: b.y, w: b.w - 240, h: b.h };
     var d = PVZ.state.data || {};
     var replies = (PVZ.talks && PVZ.talks.repliesFor) ? PVZ.talks.repliesFor(withId, d) : [];
@@ -1514,8 +1513,8 @@
     var scrollUp = { x: thread.x + thread.w - 26, y: thread.y + 2, w: 22, h: 24 };
     var scrollDown = { x: thread.x + thread.w - 26, y: thread.y + thread.h - 28, w: 22, h: 24 };
     return {
-      b: b, left: left, rows: rows, contacts: contacts, visible: visible,
-      page: pg, pages: pages, pageSize: pageSize, prevPage: prevPage, nextPage: nextPage,
+      b: b, left: left, list: list, rows: rows, contacts: contacts,
+      scroll: sc, maxScroll: maxScroll, totalH: totalH, rowH: rowH,
       right: right, thread: thread, replies: replies, opts: opts,
       scrollUp: scrollUp, scrollDown: scrollDown
     };
@@ -1536,31 +1535,27 @@
     // при открытии переписки досыпаем новые сообщения этого дня
     if (PVZ.talks && PVZ.talks.ensureThread) PVZ.talks.ensureThread(withId);
     var L = env && env.laptop;
-    var R = chatLayout(win, withId, L ? L.chatPage : 0);
+    var R = chatLayout(win, withId, L ? L.contactsScroll : 0);
     if (L) {
-      L.chatPage = R.page;
+      L.contactsScroll = R.scroll;
       if (L.chatScrollFor !== withId) { L.chatScrollFor = withId; L.chatScroll = 0; }
     }
     var d = PVZ.state.data || {};
     var unread = (PVZ.talks && PVZ.talks.pendingCount) ? PVZ.talks.pendingCount(d) : 0;
 
-    // левая колонка: контакты (постранично, чтобы длинный список не вылезал)
+    // левая колонка: контакты (прокрутка вверх-вниз внутри колонки)
     art.fillRR(ctx, R.left.x, R.left.y, R.left.w, R.left.h, 12, 'rgba(255,255,255,0.035)');
     art.txt(ctx, 'КОНТАКТЫ', R.left.x + 12, R.left.y + 18, 9.5, 'rgba(200,235,225,0.5)', 800);
     if (unread) {
       var unreadX = R.left.x + 12 + art.txtW(ctx, 'КОНТАКТЫ', 9.5, 800) + 8;
       art.txt(ctx, '● ' + unread, unreadX, R.left.y + 18, 9.5, '#ffb0a0', 800);
     }
-    if (R.pages > 1) {
-      var canPrev = R.page > 0, canNext = R.page < R.pages - 1;
-      art.fillRR(ctx, R.prevPage.x, R.prevPage.y, R.prevPage.w, R.prevPage.h, 5, canPrev ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.035)');
-      art.fillRR(ctx, R.nextPage.x, R.nextPage.y, R.nextPage.w, R.nextPage.h, 5, canNext ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.035)');
-      art.txt(ctx, '◀', R.prevPage.x + R.prevPage.w / 2, R.prevPage.y + 13, 9.5, canPrev ? '#dce9ff' : 'rgba(220,235,255,0.25)', 700, 'center');
-      art.txt(ctx, '▶', R.nextPage.x + R.nextPage.w / 2, R.nextPage.y + 13, 9.5, canNext ? '#dce9ff' : 'rgba(220,235,255,0.25)', 700, 'center');
-      art.txt(ctx, (R.page + 1) + '/' + R.pages, R.left.x + R.left.w - 34, R.left.y + 17, 9.5, 'rgba(220,235,255,0.65)', 700, 'center');
-    }
-    R.visible.forEach(function (c, i) {
-      var r = R.rows[i], on = c.id === withId;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(R.list.x, R.list.y, R.list.w, R.list.h);
+    ctx.clip();
+    R.rows.forEach(function (r) {
+      var c = r.contact, on = r.id === withId;
       toneCard(ctx, r, on ? 'rgba(91,127,208,0.22)' : 'rgba(255,255,255,0.03)', on ? 'rgba(120,170,240,0.6)' : 'rgba(255,255,255,0.07)');
       var rh = r.h;
       var av = Math.max(12, Math.min(31, rh - 4));
@@ -1573,10 +1568,20 @@
       art.txt(ctx, fitName.text, nameX, nameY, fitName.size, '#eafff8', 700);
       var fitNote = art.fitTxt(ctx, c.note, r.w - (av + 24), 8.5, 600, 7);
       art.txt(ctx, fitNote.text, nameX, r.y + rh * 0.76, fitNote.size, 'rgba(200,235,225,0.45)', 600);
-      if (PVZ.talks && PVZ.talks.pendingNode && PVZ.talks.pendingNode(c.id, d)) {
+      if (PVZ.talks && PVZ.talks.pendingNode && PVZ.talks.pendingNode(r.id, d)) {
         art.fillRR(ctx, r.x + r.w - 18, r.y + rh / 2 - 4, 8, 8, 4, '#ff8a6a');
       }
     });
+    ctx.restore();
+    if (R.maxScroll > 0) {
+      var trackX = R.left.x + R.left.w - 7;
+      var trackY = R.list.y + 2;
+      var trackH = R.list.h - 4;
+      art.fillRR(ctx, trackX, trackY, 4, trackH, 2, 'rgba(255,255,255,0.12)');
+      var thumbH = Math.max(26, trackH * R.list.h / Math.max(1, R.totalH));
+      var thumbY = trackY + (trackH - thumbH) * (R.scroll / R.maxScroll);
+      art.fillRR(ctx, trackX, thumbY, 4, thumbH, 2, 'rgba(160,215,255,0.75)');
+    }
 
     var right = R.right;
     toneCard(ctx, right, 'rgba(8,18,28,0.5)', 'rgba(120,170,240,0.16)');
@@ -1996,23 +2001,21 @@
     }
     if (id === 'chat') {
       var withId = chatWith(env);
-      var CR = chatLayout(win, withId, L ? L.chatPage : 0);
-      if (L && CR.pages > 1) {
-        if (U.hit(CR.prevPage, x, y) && CR.page > 0) { L.chatPage = CR.page - 1; PVZ.audio.ui(); return true; }
-        if (U.hit(CR.nextPage, x, y) && CR.page < CR.pages - 1) { L.chatPage = CR.page + 1; PVZ.audio.ui(); return true; }
-      }
+      var CR = chatLayout(win, withId, L ? L.contactsScroll : 0);
+      if (L && L._contactsPan && L._contactsPan.moved > 6) return true;
       if (L) {
         if (U.hit(CR.scrollUp, x, y)) { L.chatScroll = (L.chatScroll || 0) + 84; PVZ.audio.ui(); return true; }
         if (U.hit(CR.scrollDown, x, y)) { L.chatScroll = Math.max(0, (L.chatScroll || 0) - 84); PVZ.audio.ui(); return true; }
       }
       for (var ci = 0; ci < CR.rows.length; ci++) {
-        if (U.hit(CR.rows[ci], x, y)) {
+        var cr = CR.rows[ci];
+        if (y >= CR.list.y && y <= CR.list.y + CR.list.h && U.hit(cr, x, y)) {
           if (L) {
-            L.chatWith = CR.rows[ci].id;
+            L.chatWith = cr.id;
             L.chatScroll = 0;
-            L.chatScrollFor = CR.rows[ci].id;
+            L.chatScrollFor = cr.id;
           }
-          if (PVZ.talks && PVZ.talks.ensureThread) PVZ.talks.ensureThread(CR.rows[ci].id);
+          if (PVZ.talks && PVZ.talks.ensureThread) PVZ.talks.ensureThread(cr.id);
           PVZ.audio.ui();
           return true;
         }

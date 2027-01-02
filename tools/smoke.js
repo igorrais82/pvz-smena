@@ -850,24 +850,39 @@ const chatWin = { x: 200, y: 120, w: 880, h: 480 };
 const chatLay = PVZ.apps.chatLayout(chatWin, 'liza');
 check('вёрстка переписки: контакты и ответы', chatLay.rows.length >= 6 && chatLay.opts.length >= 2);
 {
-  // регрессия: длинный список контактов листается и не вылезает из колонки
+  // регрессия: длинный список контактов прокручивается по вертикали и не вылезает из колонки
   const origContacts = PVZ.talks.contacts;
   PVZ.talks.contacts = function () {
     return Array.from({ length: 21 }, (_, i) => ({
       id: 'c' + i, name: 'Контакт ' + i, note: 'заметка', color: '#5b7fd0', initial: 'К'
     }));
   };
-  const firstPage = PVZ.apps.chatLayout(chatWin, 'c0', 0);
-  const lastPage = PVZ.apps.chatLayout(chatWin, 'c0', 99);
-  const leftBottom = firstPage.left.y + firstPage.left.h;
-  const inside = (p) => p.rows.every((r) => r.y >= p.left.y + 26 && r.y + r.h <= leftBottom + 0.01);
-  check('список контактов листается и не выходит за мессенджер',
-    firstPage.pages === 3 && firstPage.rows.length === 8 && lastPage.rows.length === 5 &&
-    inside(firstPage) && inside(lastPage) && firstPage.rows.length < 21,
-    JSON.stringify({ pages: firstPage.pages, first: firstPage.rows.length, last: lastPage.rows.length }));
-  const lap = { chatPage: 0, chatWith: 'c0' };
-  PVZ.apps.tapScreen('chat', chatWin, firstPage.nextPage.x + 9, firstPage.nextPage.y + 9, { laptop: lap });
-  check('стрелка листает контакты вперёд', lap.chatPage === 1);
+  const firstScroll = PVZ.apps.chatLayout(chatWin, 'c0', 0);
+  const lastScroll = PVZ.apps.chatLayout(chatWin, 'c0', 9999);
+  const inside = (p) => p.rows.every((r) => r.y >= p.list.y - 0.01 && r.y + r.h <= p.list.y + p.list.h + 0.01);
+  check('список контактов прокручивается и не выходит за мессенджер',
+    firstScroll.maxScroll > 0 && lastScroll.scroll === firstScroll.maxScroll &&
+    firstScroll.rows.length === 8 && lastScroll.rows.length === 8 &&
+    firstScroll.rows[0].id === 'c0' && lastScroll.rows[lastScroll.rows.length - 1].id === 'c20' &&
+    inside(firstScroll) && inside(lastScroll),
+    JSON.stringify({ maxScroll: firstScroll.maxScroll, first: firstScroll.rows.length, last: lastScroll.rows.length }));
+  const lap = chatScene.debug.st.laptop;
+  lap.contactsScroll = 0;
+  const listX = firstScroll.list.x + 60, listY = firstScroll.list.y + 100;
+  chatScene.onWheel(listX, listY, 120);
+  check('колесо мыши прокручивает список контактов вниз', lap.contactsScroll > 0, 'scroll=' + lap.contactsScroll);
+  lap.contactsScroll = 0;
+  chatScene.onDown(listX, listY);
+  chatScene.onMove(listX, listY - 70);
+  const dragged = lap.contactsScroll;
+  chatScene.onUp(listX, listY - 70);
+  check('перетаскивание прокручивает список контактов', dragged > 0, 'scroll=' + dragged);
+  lap.contactsScroll = 0;
+  chatScene.onDown(listX, listY);
+  chatScene.onSwipe('up');
+  chatScene.onUp(listX, listY);
+  check('свайп вверх листает контакты к нижним', lap.contactsScroll > 0, 'scroll=' + lap.contactsScroll);
+  lap.contactsScroll = 0;
   PVZ.talks.contacts = origContacts;
 }
 const optRect = chatLay.opts[0];

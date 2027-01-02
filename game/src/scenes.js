@@ -6140,7 +6140,7 @@
         banana: { tab: 'buy' },
         premium: { tab: 'donate', modal: null, ad: null, msg: '', msgT: 0 },
         chatWith: 'artem',
-        chatPage: 0,
+        contactsScroll: 0,
         chatScroll: 0,
         chatScrollFor: null,
         cctvCam: 0,
@@ -8661,6 +8661,13 @@
     /* ---------------- ввод ---------------- */
     api.onMove = function (x, y) {
       if (st.unpack) { unpackMove(x, y); return; }
+      if (st.laptop && st.laptop._contactsPan) {
+        var pan = st.laptop._contactsPan;
+        var dy = y - pan.sy;
+        pan.moved = Math.max(pan.moved, Math.abs(dy));
+        st.laptop.contactsScroll = U.clamp(pan.start - dy, 0, pan.max);
+        return;
+      }
       if (st.drag && st.drag.active) {
         st.drag.moved += Math.abs(x - st.drag.x) + Math.abs(y - st.drag.y);
         st.drag.x = x;
@@ -8681,6 +8688,14 @@
 
     api.onDown = function (x, y) {
       if (st.unpack) { unpackDown(x, y); return; }
+      if (st.laptop && st.laptop.mode === 'chat') {
+        var L0 = st.laptop;
+        var CR0 = PVZ.apps.chatLayout(LAPTOP_WIN, L0.chatWith || 'artem', L0.contactsScroll || 0);
+        if (U.hit(CR0.left, x, y)) {
+          L0._contactsPan = { sy: y, start: CR0.scroll, max: CR0.maxScroll, moved: 0 };
+        }
+        return;
+      }
       if (MODALS() || st.view !== 'rack' || st.drag) return;
       if (st.held) return; // с посылкой в руках ячейки только принимают её обратно
       var tabs = rackTabs();
@@ -8697,6 +8712,7 @@
 
     api.onUp = function (x, y) {
       if (st.unpack) { unpackUp(); return; }
+      if (st.laptop && st.laptop._contactsPan) { st.laptop._contactsPan = null; return; }
       var d = st.drag;
       if (!d) return;
       st.drag = null;
@@ -8981,10 +8997,19 @@
       if (st.qte) { st.qte.onSwipe(dir); return; }
       if (st.arrest) return;
       if (st.laptop) {
-        // в мессенджере свайп вниз открывает старые сообщения, вверх — свежие
+        // в мессенджере: на контактах — прокрутка списка, на ленте — старые/свежие сообщения
         if (st.laptop.mode === 'chat') {
-          if (dir === 'down') st.laptop.chatScroll = (st.laptop.chatScroll || 0) + 84;
-          else if (dir === 'up') st.laptop.chatScroll = Math.max(0, (st.laptop.chatScroll || 0) - 84);
+          var L = st.laptop;
+          if (L._contactsPan) {
+            var pan = L._contactsPan;
+            L._contactsPan = null;
+            if (pan.moved < 6) {
+              var CRs = PVZ.apps.chatLayout(LAPTOP_WIN, L.chatWith || 'artem', L.contactsScroll || 0);
+              var step = dir === 'up' ? 84 : dir === 'down' ? -84 : 0;
+              if (step) L.contactsScroll = U.clamp(CRs.scroll + step, 0, CRs.maxScroll);
+            }
+          } else if (dir === 'down') L.chatScroll = (L.chatScroll || 0) + 84;
+          else if (dir === 'up') L.chatScroll = Math.max(0, (L.chatScroll || 0) - 84);
         }
         return;
       }
@@ -9005,8 +9030,17 @@
 
     api.onWheel = function (x, y, delta) {
       if (!st.laptop || st.laptop.mode !== 'chat') return;
-      if (delta > 0) st.laptop.chatScroll = Math.max(0, (st.laptop.chatScroll || 0) - 84);
-      else if (delta < 0) st.laptop.chatScroll = (st.laptop.chatScroll || 0) + 84;
+      var L = st.laptop;
+      var CR = PVZ.apps.chatLayout(LAPTOP_WIN, L.chatWith || 'artem', L.contactsScroll || 0);
+      if (U.hit(CR.left, x, y)) {
+        if (delta && CR.maxScroll > 0) {
+          var step = delta > 0 ? 56 : -56;
+          L.contactsScroll = U.clamp(CR.scroll + step, 0, CR.maxScroll);
+        }
+        return;
+      }
+      if (delta > 0) L.chatScroll = Math.max(0, (L.chatScroll || 0) - 84);
+      else if (delta < 0) L.chatScroll = (L.chatScroll || 0) + 84;
     };
 
     return api;
