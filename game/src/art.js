@@ -3469,8 +3469,8 @@
         ctx.stroke();
         ctx.save();
         ctx.shadowColor = 'rgba(0,0,0,0.15)';
-        ctx.shadowBlur = 6;
-        ctx.shadowOffsetY = 3;
+        ctx.shadowBlur = art.lowPower ? 0 : 6;
+        ctx.shadowOffsetY = art.lowPower ? 0 : 3;
         ctx.beginPath();
         ctx.ellipse(bx, by, 16, 21, 0, 0, Math.PI * 2);
         ctx.fillStyle = col;
@@ -3648,7 +3648,7 @@
       fillRR(ctx, sx, sy, sw, sh, 18, lbFace);
       ctx.save();
       ctx.shadowColor = brandColor;
-      ctx.shadowBlur = 22 * pulse;
+      ctx.shadowBlur = art.lowPower ? 0 : 22 * pulse;
       strokeRR(ctx, sx + 2, sy + 2, sw - 4, sh - 4, 16, brandColor, 3);
       ctx.restore();
       strokeRR(ctx, sx + 2, sy + 2, sw - 4, sh - 4, 16, 'rgba(255,255,255,0.85)', 1.3);
@@ -3669,7 +3669,7 @@
       // цветная полоса у нижнего края
       ctx.save();
       ctx.shadowColor = brandColor;
-      ctx.shadowBlur = 10 * pulse;
+      ctx.shadowBlur = art.lowPower ? 0 : 10 * pulse;
       fillRR(ctx, sx + 12, sy + sh - 10, sw - 24, 4, 2, brandColor);
       ctx.restore();
       // логотип-коробка в круге
@@ -3732,7 +3732,7 @@
       // неоновое свечение
       ctx.save();
       ctx.shadowColor = brandColor;
-      ctx.shadowBlur = 28 * pulse;
+      ctx.shadowBlur = art.lowPower ? 0 : 28 * pulse;
       ctx.fillStyle = brandColor;
       ctx.fillText(ngFit.text, 640, ngBase);
       ctx.restore();
@@ -3752,14 +3752,14 @@
       var ngSubW = txtW(ctx, ngSub.text, ngSub.size, 800);
       ctx.save();
       ctx.shadowColor = brandColor;
-      ctx.shadowBlur = 6 * pulse;
+      ctx.shadowBlur = art.lowPower ? 0 : 6 * pulse;
       txt(ctx, ngSub.text, 640, sy + 86, ngSub.size, '#6f4a33', 800, 'center');
       ctx.restore();
       ctx.save();
       ctx.strokeStyle = brandColor;
       ctx.lineWidth = 2;
       ctx.shadowColor = brandColor;
-      ctx.shadowBlur = 8 * pulse;
+      ctx.shadowBlur = art.lowPower ? 0 : 8 * pulse;
       ctx.beginPath();
       ctx.moveTo(640 - ngSubW / 2 - 30, sy + 82);
       ctx.lineTo(640 - ngSubW / 2 - 12, sy + 82);

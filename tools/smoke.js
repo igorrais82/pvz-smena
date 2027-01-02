@@ -949,7 +949,11 @@ check('второй круг разговора', !!(tst.dlg && tst.dlg.text ===
   tst.dlg && tst.dlg.text);
 tapDlg(talkScene, 0);
 check('разговор дошёл до финала', !!tst.dlg);
-tapDlg(talkScene, 0);
+let talkGuard = 0;
+while (tst.dlg && !(qc.question && tst.dlg.text === qc.question.q) && talkGuard++ < 6) {
+  tapDlg(talkScene, 0);
+  step(talkScene, 2);
+}
 check('после разговора вернулись к вопросу', !!(tst.dlg && qc.question && tst.dlg.text === qc.question.q));
 check('тема записана как обсуждённая', PVZ.state.data.talkSeen.indexOf(qc.talkTopic.id) >= 0);
 step(talkScene, 2);
@@ -2047,6 +2051,174 @@ PVZ.input.down = false;
   check('постоянный персонаж сохраняет форму головы и вес',
     castA.headShape === castB.headShape && castA.build === castB.build,
     [castA.headShape, castB.headShape, castA.build, castB.build].join(','));
+}
+
+// --- новые события дня, особые гости и микросцены
+{
+  const mods = PVZ.dayMods || [];
+  const petsMod = mods.find((m) => m.id === 'pets');
+  const bdayMod = mods.find((m) => m.id === 'birthday');
+  check('событие дня «день питомцев» есть', !!petsMod && petsMod.tip > 1 && petsMod.rating < 1, JSON.stringify(petsMod));
+  check('событие дня «день рождения ПВЗ» есть', !!bdayMod && bdayMod.bonusPerIssue === 40, JSON.stringify(bdayMod));
+
+  // день питомцев: питомец у покупателя, отрисовка и инцидент
+  PVZ.state.newGame();
+  silenceStories();
+  PVZ.state.data.apps = ['appstore', 'phone', 'terminal', 'market', 'reviews'];
+  PVZ.state.data.tutorialSeen = true;
+  const petScene = PVZ.scenes.shift({ day: 4, phase: 'day' });
+  PVZ.game.trans = null;
+  PVZ.game.setScene(petScene);
+  const petSt = petScene.debug.st;
+  petSt.phase = 'day'; petSt.shiftOpen = true; petSt.doorOpen = true; petSt.lightsOn = true; petSt.view = 'counter';
+  petSt.queue.length = 0; petSt.customer = null; petSt.spawnT = 999; petSt.eventT = 999; petSt.npcSpawned = true; petSt.special = null;
+  if (petSt.tut) petSt.tut.on = false;
+  petScene.debug.dayMod('pets');
+  const savedRandom = Math.random;
+  Math.random = () => 0;
+  petScene.debug.spawn('pickup');
+  Math.random = savedRandom;
+  const petCustomer = petSt.customer || petSt.queue[petSt.queue.length - 1];
+  check('в день питомцев покупатель приходит с питомцем', !!(petCustomer && petCustomer.pet), petCustomer && petCustomer.pet);
+  if (petCustomer) {
+    petSt.queue = [petCustomer];
+    petSt.customer = null;
+    petSt.petEventT = 0;
+    petSt.msg = null;
+    step(petScene, 1);
+    check('инцидент с питомцем срабатывает', !!petSt.msg && /Питомец/.test(petSt.msg), petSt.msg);
+  }
+
+  // день рождения: праздничный декор рисуется и в стойке, и в зале
+  let decorOk = true;
+  try {
+    PVZ.art.drawCounterScene(ctxStub, { t: 0, crowd: [], festive: true });
+    PVZ.art.drawHallScene(ctxStub, { t: 0, festive: true });
+    PVZ.art.lowPower = true;
+    PVZ.art.drawCounterScene(ctxStub, { t: 0, crowd: [], festive: true });
+    PVZ.art.drawHallScene(ctxStub, { t: 0, festive: true });
+    PVZ.art.lowPower = false;
+  } catch (e) {
+    decorOk = false;
+    PVZ.art.lowPower = false;
+    errors.push('festive draw: ' + (e.stack || e));
+  }
+  check('праздничный декор рисуется без ошибок', decorOk);
+
+  // дополнительные гости приходят после основного гостя дня
+  PVZ.state.newGame();
+  const guestData = PVZ.state.data;
+  const main3 = PVZ.serve.specialForDay(3, guestData);
+  check('основной гость дня 3 — блогер', !!main3 && !main3.extra, main3 && main3.id);
+  if (main3) PVZ.serve.markSeen(main3.id, 3, guestData);
+  const extra3 = PVZ.serve.specialForDay(3, guestData);
+  check('после основного гостя дня 3 приходит мастер', !!extra3 && extra3.id === 'master' && !!extra3.extra, extra3 && extra3.id);
+  const main5 = PVZ.serve.specialForDay(5, guestData);
+  if (main5) PVZ.serve.markSeen(main5.id, 5, guestData);
+  const extra5 = PVZ.serve.specialForDay(5, guestData);
+  check('после основного гостя дня 5 приходит кот-вор', !!extra5 && extra5.id === 'catthief' && !!extra5.extra, extra5 && extra5.id);
+  const main7 = PVZ.serve.specialForDay(7, guestData);
+  if (main7) PVZ.serve.markSeen(main7.id, 7, guestData);
+  const extra7 = PVZ.serve.specialForDay(7, guestData);
+  check('после основного гостя дня 7 приходит фотограф', !!extra7 && extra7.id === 'photographer' && !!extra7.extra, extra7 && extra7.id);
+
+  function startExtraGuest(id, day) {
+    PVZ.state.newGame();
+    silenceStories();
+    PVZ.state.data.apps = ['appstore', 'phone', 'terminal', 'market', 'reviews'];
+    PVZ.state.data.tutorialSeen = true;
+    const sc = PVZ.scenes.shift({ day, phase: 'day' });
+    PVZ.game.trans = null;
+    PVZ.game.setScene(sc);
+    const st = sc.debug.st;
+    st.phase = 'day'; st.shiftOpen = true; st.doorOpen = true; st.lightsOn = true;
+    st.queue.length = 0; st.customer = null; st.spawnT = 999; st.eventT = 999;
+    st.special = null; st.specialBanner = 0; st.npcSpawned = true;
+    if (st.tut) st.tut.on = false;
+    const sp = sc.debug.special(id);
+    if (!sp) return null;
+    const c = sp.c;
+    st.queue.length = 0;
+    st.customer = c;
+    c.state = 'atCounter'; c.moving = false; c.arrived = true; c.arrivedT = 1;
+    c.vx = 625; c.vgy = 800; c.vh = 580 * (c.height || 1);
+    step(sc, 2);
+    sc.onTap(620, 300);
+    return { sc, st, c };
+  }
+
+  // мастер: мини-игра проверки сканера и завершение истории
+  const masterRun = startExtraGuest('master', 3);
+  check('мастер открывает диалог', !!(masterRun && masterRun.st.dlg));
+  if (masterRun) {
+    const ms = masterRun.st;
+    tapChoice(masterRun.sc, 1);
+    step(masterRun.sc, 1);
+    check('мастер запускает мини-игру проверки сканера', !!ms.qte && ms.qte.type === 'timing', ms.qte && ms.qte.type);
+    if (ms.qte) ms.qte.finish(true);
+    step(masterRun.sc, 70);
+    let mguard = 0;
+    while (ms.dlg && mguard++ < 8) {
+      tapChoice(masterRun.sc, 0);
+      step(masterRun.sc, 2);
+    }
+    check('история мастера завершается после мини-игры', !ms.dlg && ms.special && ms.special.done);
+  }
+
+  // кот-вор: ветка подкупа печеньем
+  const catRun = startExtraGuest('catthief', 5);
+  check('кот-вор открывает диалог', !!(catRun && catRun.st.dlg));
+  if (catRun) {
+    const cs = catRun.st;
+    const moneyBefore = PVZ.state.data.money;
+    tapChoice(catRun.sc, 1);
+    step(catRun.sc, 2);
+    check('кота-вора можно подкупить печеньем', PVZ.state.data.money === moneyBefore - 25, 'money=' + PVZ.state.data.money);
+    let cguard = 0;
+    while (cs.dlg && cguard++ < 8) {
+      tapChoice(catRun.sc, 0);
+      step(catRun.sc, 2);
+    }
+    check('история кота-вора завершается', !cs.dlg && cs.special && cs.special.done);
+  }
+
+  // фотограф: ветка «снять сотрудника» с чаевыми
+  const photoRun = startExtraGuest('photographer', 7);
+  check('фотограф открывает диалог', !!(photoRun && photoRun.st.dlg));
+  if (photoRun) {
+    const ps = photoRun.st;
+    tapChoice(photoRun.sc, 2);
+    step(photoRun.sc, 2);
+    check('фотограф платит чаевые за портрет сотрудника', (ps.stats.tips || 0) >= 80, 'tips=' + ps.stats.tips);
+    let pguard = 0;
+    while (ps.dlg && pguard++ < 8) {
+      tapChoice(photoRun.sc, 0);
+      step(photoRun.sc, 2);
+    }
+    check('история фотографа завершается', !ps.dlg && ps.special && ps.special.done);
+  }
+
+  // микросцены kid_cat и cookie_thanks
+  PVZ.state.newGame();
+  const savedRandom2 = Math.random;
+  Math.random = () => 0;
+  const kidCust = PVZ.sys.makeCustomer({ mood: 'kid' });
+  const calmCust = PVZ.sys.makeCustomer({ mood: 'calm' });
+  const momentOrder = PVZ.sys.makeOrder({ day: 2 });
+  const kidMoment = PVZ.serve.momentFor(kidCust, momentOrder);
+  const cookieMoment = PVZ.serve.momentFor(calmCust, momentOrder);
+  Math.random = savedRandom2;
+  check('микросцена «ребёнок и кот» доступна', !!kidMoment && kidMoment.id === 'kid_cat', kidMoment && kidMoment.id);
+  check('микросцена «печенье от покупателя» доступна', !!cookieMoment && cookieMoment.id === 'cookie_thanks', cookieMoment && cookieMoment.id);
+
+  // старый сейв без signStyle получает стиль вывески по умолчанию
+  PVZ.state.newGame();
+  const oldSignSave = PVZ.state.fresh();
+  delete oldSignSave.settings.signStyle;
+  localStorage.setItem(PVZ.state.SAVE_KEY, JSON.stringify(oldSignSave));
+  PVZ.state.load();
+  check('старый сейв без signStyle получает неоновую вывеску по умолчанию',
+    PVZ.state.signStyle() === 'neon' && PVZ.state.data.settings.signStyle === 'neon');
 }
 
   // --- компактный режим: подписи и суммы не должны наезжать друг на друга
