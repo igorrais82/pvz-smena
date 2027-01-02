@@ -7462,63 +7462,69 @@
     // правый край плашки — rightEdge
     hudNote(ctx, 16, 12, rightEdge - 16, 88, { r: 18, danger: lowRating, torn: true });
 
-    // день, место и часы смены
+    // день, место и часы смены: две просторные строки без тесноты
     var dayStr = 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : '');
-    var daySize = o.winDay && o.day > 9 ? 24 : 26;
-    txt(ctx, dayStr, 36, 43, daySize, ink, 800);
-    if (o.endless) txt(ctx, '∞', 36 + txtW(ctx, dayStr, daySize, 800) + 8, 43, 21, money, 800);
-    var subm = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, o.clock != null ? 136 : 240, 15, 700, 11);
-    txt(ctx, subm.text, 36, 69, subm.size, sub, 700);
+    var daySize = o.winDay && o.day > 9 ? 22 : 24;
+    txt(ctx, dayStr, 36, 48, daySize, ink, 800);
+    if (o.endless) txt(ctx, '∞', 36 + txtW(ctx, dayStr, daySize, 800) + 8, 48, 21, money, 800);
+    var subText = (phaseNames[o.phase] || '') + ' · ' + hudName;
+    var subY = 79;
     if (o.clock != null) {
       var closeMin = o.closeAt != null ? o.closeAt : 21 * 60 + 30;
       var remMin = Math.max(0, Math.ceil(closeMin - o.clock));
       var clockStyle = hudClockStyle(remMin, warn, bad);
-      drawHudClockBadge(ctx, 182, 52, 100, 27, U.fmtTime(o.clock), 15, clockStyle, o.t, remMin);
-      var remFit = fitTxt(ctx, 'ДО КОНЦА СМЕНЫ ' + hudRemainingText(remMin), 264, 13, 800, 9);
+      drawHudClockBadge(ctx, 272, 21, 110, 30, U.fmtTime(o.clock), 16, clockStyle, o.t, remMin);
+      var remFit = fitTxt(ctx, 'ДО КОНЦА ' + hudRemainingText(remMin), 200, 13, 800, 9);
+      var remW = txtW(ctx, remFit.text, remFit.size, 800);
       var remAlpha = remMin <= 15 ? 0.6 + 0.4 * Math.sin((o.t || 0) * 5) : 1;
       ctx.save();
       ctx.globalAlpha = remAlpha;
-      txt(ctx, remFit.text, 36, 94, remFit.size, clockStyle.rem, 800);
+      txt(ctx, remFit.text, 382, subY, remFit.size, clockStyle.rem, 800, 'right');
       ctx.restore();
+      var subm = fitTxt(ctx, subText, Math.max(80, 382 - remW - 36 - 18), 15, 700, 11);
+      txt(ctx, subm.text, 36, subY, subm.size, sub, 700);
+    } else {
+      var subm = fitTxt(ctx, subText, 330, 15, 700, 11);
+      txt(ctx, subm.text, 36, subY, subm.size, sub, 700);
     }
 
     ctx.fillStyle = 'rgba(90,80,60,0.18)';
-    [300, 500, 740].forEach(function (x) { ctx.fillRect(x, 26, 1, 60); });
+    [400, 600, 840].forEach(function (x) { ctx.fillRect(x, 26, 1, 60); });
 
     // рейтинг
-    txt(ctx, 'РЕЙТИНГ', 320, 38, 16, lowRating ? bad : sub, 800);
-    stars(ctx, 328, 62, o.rating, 11, 'rgba(90,80,60,0.22)');
-    txt(ctx, o.rating.toFixed(2), 402, 70, 21, lowRating ? bad : ink, 800);
+    txt(ctx, 'РЕЙТИНГ', 420, 38, 16, lowRating ? bad : sub, 800);
+    stars(ctx, 428, 62, o.rating, 11, 'rgba(90,80,60,0.22)');
+    txt(ctx, o.rating.toFixed(2), 502, 70, 21, lowRating ? bad : ink, 800);
     if (lowRating) {
       var pulse = 0.55 + 0.45 * Math.sin((o.t || 0) * 5);
       ctx.save();
       ctx.globalAlpha = pulse;
-      txt(ctx, 'риск', 490, 70, 14, bad, 800, 'right');
+      txt(ctx, 'риск', 590, 70, 14, bad, 800, 'right');
       ctx.restore();
     }
 
     // план, выручка и серия — в одной ячейке, чтобы покупателю осталось место
     if (o.plan) {
       var pct = Math.min(1, o.plan.done / Math.max(1, o.plan.plan));
-      txt(ctx, 'ПЛАН', 520, 38, 16, sub, 800);
-      txt(ctx, o.plan.done + ' / ' + o.plan.plan, 520, 70, 24, pct >= 1 ? good : ink, 800);
-      bar(ctx, 520, 78, 190, 8, pct, pct >= 1 ? '#5a8a52' : '#c07832', barBg);
-      txt(ctx, U.fmtMoney(o.revenue || 0), 720, 70, 18, money, 800, 'right');
+      txt(ctx, 'ПЛАН', 620, 38, 16, sub, 800);
+      txt(ctx, o.plan.done + ' / ' + o.plan.plan, 620, 70, 24, pct >= 1 ? good : ink, 800);
+      bar(ctx, 620, 78, 190, 8, pct, pct >= 1 ? '#5a8a52' : '#c07832', barBg);
+      txt(ctx, U.fmtMoney(o.revenue || 0), 820, 70, 18, money, 800, 'right');
       if (o.streak) {
-        txt(ctx, '×' + o.streak, 720, 38, 15, o.streak >= 5 ? money : sub, 800, 'right');
+        txt(ctx, '×' + o.streak, 820, 38, 15, o.streak >= 5 ? money : sub, 800, 'right');
       }
     } else {
-      txt(ctx, 'ВЫРУЧКА', 520, 38, 16, sub, 800);
-      txt(ctx, U.fmtMoney(o.revenue || 0), 520, 70, 24, money, 800);
+      txt(ctx, 'ВЫРУЧКА', 620, 38, 16, sub, 800);
+      txt(ctx, U.fmtMoney(o.revenue || 0), 620, 70, 24, money, 800);
     }
 
     // покупатель занимает место события дня: отдельная карточка больше
     // не висит над дверью склада
     if (o.customer && !o.dialog) {
       var cc = o.customer;
-      txt(ctx, 'У СТОЙКИ', 760, 35, 14, sub, 800);
-      var nm = fitTxt(ctx, cc.name || 'Покупатель', Math.max(110, rightEdge - 776 - 130), 21, 700, 15);
-      txt(ctx, nm.text, 760, 64, nm.size, ink, 700);
+      txt(ctx, 'У СТОЙКИ', 860, 35, 14, sub, 800);
+      var nm = fitTxt(ctx, cc.name || 'Покупатель', Math.max(110, rightEdge - 876 - 130), 21, 700, 15);
+      txt(ctx, nm.text, 860, 64, nm.size, ink, 700);
       var kindName = { return: 'возврат', question: 'вопрос', resolve: 'претензия', 'fitting-back': 'из примерочной', late: 'опоздавший', courier: 'курьер', guest: 'гость', shady: 'странный тип' }[cc.kind] || '';
       var info = cc.code ? (cc.masked ? 'код ••••' : 'код ' + cc.code) : (kindName || '');
       if (info) {
@@ -7526,15 +7532,15 @@
         txt(ctx, inf.text, rightEdge - 16, 64, inf.size, cc.code ? money : sub, 800, 'right');
       }
       var pc = cc.patience > 0.6 ? good : cc.patience > 0.3 ? '#b58a2a' : bad;
-      txt(ctx, 'ТЕРПЕНИЕ', 760, 81, 10, sub, 800);
-      bar(ctx, 838, 73, Math.max(100, rightEdge - 838 - 16), 7, cc.patience, pc, barBg);
+      txt(ctx, 'ТЕРПЕНИЕ', 860, 81, 10, sub, 800);
+      bar(ctx, 938, 73, Math.max(100, rightEdge - 938 - 16), 7, cc.patience, pc, barBg);
     } else if (o.rush) {
-      txt(ctx, 'ЧАС ПИК · ' + Math.ceil(Math.max(0, o.rush.left)) + ' с', 760, 48, 19, warn, 900);
-      bar(ctx, 760, 62, Math.max(120, rightEdge - 776), 12, Math.max(0, o.rush.left / Math.max(1, o.rush.total)), '#c07832', barBg);
-      txt(ctx, 'чаевые +40%', 760, 90, 13, 'rgba(122,59,46,0.75)', 700);
+      txt(ctx, 'ЧАС ПИК · ' + Math.ceil(Math.max(0, o.rush.left)) + ' с', 860, 48, 19, warn, 900);
+      bar(ctx, 860, 62, Math.max(120, rightEdge - 876), 12, Math.max(0, o.rush.left / Math.max(1, o.rush.total)), '#c07832', barBg);
+      txt(ctx, 'чаевые +40%', 860, 90, 13, 'rgba(122,59,46,0.75)', 700);
     } else if (o.dayMod) {
-      var ev = fitTxt(ctx, (o.dayMod.icon || '☀') + ' ' + String(o.dayMod.label || '').toUpperCase(), Math.max(140, rightEdge - 776), 21, 900, 14);
-      txt(ctx, ev.text, 760, 52, ev.size, '#7a3b2e', 900);
+      var ev = fitTxt(ctx, (o.dayMod.icon || '☀') + ' ' + String(o.dayMod.label || '').toUpperCase(), Math.max(140, rightEdge - 876), 21, 900, 14);
+      txt(ctx, ev.text, 860, 52, ev.size, '#7a3b2e', 900);
     }
 
     // карточка покупателя переехала в верхнюю строку HUD:
@@ -7627,39 +7633,45 @@
     // правый край HUD: кнопок поверх канваса больше нет, используем всю ширину
     var rightEdge = 1280 - (art.safeRight || 0);
 
-    // день, фаза и часы смены (текущее время и сколько осталось до закрытия)
-    hudNote(ctx, 20, 16, 236, 84, { r: 16, torn: true });
-    txt(ctx, 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : ''), 40, 45, o.winDay && o.day > 9 ? 21 : 24, ink, 800);
-    if (o.endless) txt(ctx, '∞', 236, 45, 20, money, 800, 'right');
+    // день, фаза и часы смены: две просторные строки
+    hudNote(ctx, 20, 16, 320, 84, { r: 16, torn: true });
+    var dayTitle = 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : '');
+    var dayTitleSize = o.winDay && o.day > 9 ? 21 : 24;
+    txt(ctx, dayTitle, 40, 47, dayTitleSize, ink, 800);
+    if (o.endless) txt(ctx, '∞', 40 + txtW(ctx, dayTitle, dayTitleSize, 800) + 8, 47, 20, money, 800);
     var hudName = (PVZ.state && PVZ.state.title) ? PVZ.state.title() : 'ПВЗ №14';
-    var clockShown = o.clock != null;
-    var hudNameFit = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, clockShown ? 106 : 200, 11, 700, 8);
-    txt(ctx, hudNameFit.text, 40, 66, hudNameFit.size, sub, 700);
-    if (clockShown) {
+    var subText = (phaseNames[o.phase] || '') + ' · ' + hudName;
+    if (o.clock != null) {
       var closeAtMin = o.closeAt != null ? o.closeAt : 21 * 60 + 30;
       var leftMin = Math.max(0, Math.ceil(closeAtMin - o.clock));
       var clockStyle = hudClockStyle(leftMin, warn, bad);
-      drawHudClockBadge(ctx, 154, 51, 82, 24, U.fmtTime(o.clock), 14, clockStyle, o.t, leftMin);
-      var leftFit = fitTxt(ctx, 'ДО КОНЦА СМЕНЫ ' + hudRemainingText(leftMin), 196, 10.5, 800, 8);
+      drawHudClockBadge(ctx, 212, 20, 108, 30, U.fmtTime(o.clock), 15, clockStyle, o.t, leftMin);
+      var leftFit = fitTxt(ctx, 'ДО КОНЦА СМЕНЫ ' + hudRemainingText(leftMin), 200, 11.5, 800, 8);
+      var leftW = txtW(ctx, leftFit.text, leftFit.size, 800);
       var leftAlpha = leftMin <= 15 ? 0.6 + 0.4 * Math.sin((o.t || 0) * 5) : 1;
       ctx.save();
       ctx.globalAlpha = leftAlpha;
-      txt(ctx, leftFit.text, 40, 86, leftFit.size, clockStyle.rem, 800);
+      txt(ctx, leftFit.text, 320, 78, leftFit.size, clockStyle.rem, 800, 'right');
       ctx.restore();
+      var hudNameFit = fitTxt(ctx, subText, Math.max(70, 320 - leftW - 40 - 16), 11, 700, 8);
+      txt(ctx, hudNameFit.text, 40, 78, hudNameFit.size, sub, 700);
+    } else {
+      var hudNameFit = fitTxt(ctx, subText, 280, 11, 700, 8);
+      txt(ctx, hudNameFit.text, 40, 78, hudNameFit.size, sub, 700);
     }
 
     // выручка смены + рейтинг; низкий рейтинг подсвечиваем
     var lowRating = o.rating < (o.ratingWarn || 3.5);
-    hudNote(ctx, 272, 16, 292, 84, { r: 16, danger: lowRating });
-    txt(ctx, 'ВЫРУЧКА СМЕНЫ', 292, 40, 10, lowRating ? bad : sub, 800);
-    txt(ctx, U.fmtMoney(o.revenue || 0), 292, 66, 20, money, 800);
-    stars(ctx, 292, 84, o.rating, 10, 'rgba(90,80,60,0.22)');
-    txt(ctx, o.rating.toFixed(2), 292 + 5 * 13 + 6, 89, 11, lowRating ? bad : ink, 800);
+    hudNote(ctx, 356, 16, 260, 84, { r: 16, danger: lowRating });
+    txt(ctx, 'ВЫРУЧКА СМЕНЫ', 376, 40, 10, lowRating ? bad : sub, 800);
+    txt(ctx, U.fmtMoney(o.revenue || 0), 376, 66, 20, money, 800);
+    stars(ctx, 376, 84, o.rating, 10, 'rgba(90,80,60,0.22)');
+    txt(ctx, o.rating.toFixed(2), 376 + 5 * 13 + 6, 89, 11, lowRating ? bad : ink, 800);
     if (lowRating) {
       var pulse = 0.55 + 0.45 * Math.sin((o.t || 0) * 5);
       ctx.save();
       ctx.globalAlpha = pulse;
-      txt(ctx, 'риск закрытия', 546, 40, 10.5, bad, 800, 'right');
+      txt(ctx, 'риск закрытия', 598, 40, 10.5, bad, 800, 'right');
       ctx.restore();
     }
     // последние оценки клиентов
@@ -7669,33 +7681,33 @@
         var sc = e && e.s != null ? e.s : (typeof e === 'number' ? e : 3);
         var col = sc >= 5 ? good : sc >= 4 ? '#7a9a4a' : sc >= 3 ? '#b58a2a' : bad;
         ctx.beginPath();
-        ctx.arc(408 + i * 13, 86, 3.6, 0, Math.PI * 2);
+        ctx.arc(492 + i * 13, 86, 3.6, 0, Math.PI * 2);
         ctx.fillStyle = col;
         ctx.fill();
       });
       var trend = o.ratingTrend || 0;
-      if (trend > 0.15) txt(ctx, '▲', 494, 90, 10, good, 800);
-      else if (trend < -0.15) txt(ctx, '▼', 494, 90, 10, bad, 800);
-      else txt(ctx, '·', 494, 90, 10, 'rgba(47,58,69,0.4)', 800);
+      if (trend > 0.15) txt(ctx, '▲', 578, 90, 10, good, 800);
+      else if (trend < -0.15) txt(ctx, '▼', 578, 90, 10, bad, 800);
+      else txt(ctx, '·', 578, 90, 10, 'rgba(47,58,69,0.4)', 800);
     }
 
     // план дня и серия выдач — одна плашка: серия идёт бейджем в шапке.
     // Раньше это были две отдельные карточки, и верхняя строка выглядела
     // как приборная панель самолёта.
     if (o.plan || (o.streak != null && o.streak > 0)) {
-      var pw = 210;
-      hudNote(ctx, 580, 16, pw, 84, { r: 16 });
-      txt(ctx, 'ПЛАН ДНЯ', 600, 40, 10, sub, 800);
+      var pw = 200;
+      hudNote(ctx, 632, 16, pw, 84, { r: 16 });
+      txt(ctx, 'ПЛАН ДНЯ', 652, 40, 10, sub, 800);
       if (o.plan) {
         var pct = Math.min(1, o.plan.done / Math.max(1, o.plan.plan));
-        txt(ctx, o.plan.done + ' / ' + o.plan.plan, 600, 67, 19, pct >= 1 ? good : ink, 800);
-        bar(ctx, 600, 78, pw - 40, 8, pct, pct >= 1 ? '#5a8a52' : '#c07832', barBg);
+        txt(ctx, o.plan.done + ' / ' + o.plan.plan, 652, 67, 19, pct >= 1 ? good : ink, 800);
+        bar(ctx, 652, 78, pw - 40, 8, pct, pct >= 1 ? '#5a8a52' : '#c07832', barBg);
       } else {
-        txt(ctx, '—', 600, 67, 19, sub, 700);
+        txt(ctx, '—', 652, 67, 19, sub, 700);
       }
       if (o.streak != null && o.streak > 0) {
         var hot = o.streak >= 5;
-        txt(ctx, 'СЕРИЯ ×' + o.streak, 580 + pw - 20, 40, 10, hot ? money : '#8a6a3a', 800, 'right');
+        txt(ctx, 'СЕРИЯ ×' + o.streak, 632 + pw - 20, 40, 10, hot ? money : '#8a6a3a', 800, 'right');
       }
     }
 
@@ -7703,7 +7715,7 @@
     // Правый край заканчивается до 1170: там висят кнопки звука и
     // полного экрана, и раньше они налезали на карточку покупателя.
     if ((o.customer && !o.dialog) || o.dayMod || o.rush) {
-      var rx = 806, ry = 16, rh = 84;
+      var rx = 848, ry = 16, rh = 84;
       var rw = Math.max(300, rightEdge - rx);
       var rushOn = !!o.rush;
       var lowPat = !!(o.customer && !o.dialog && o.customer.patience <= 0.3);

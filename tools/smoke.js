@@ -2250,10 +2250,10 @@ PVZ.input.down = false;
       PVZ.art.setCompact(true);
       seen.length = 0;
       PVZ.art.drawHUD(capCtx, hudOpts);
-      compOk = seen.some((s) => s === '12:00') && seen.some((s) => /ДО КОНЦА СМЕНЫ 9 ч 30 м/.test(s));
+      compOk = seen.some((s) => s === '12:00') && seen.some((s) => /ДО КОНЦА 9 ч 30 м/.test(s));
       seen.length = 0;
       PVZ.art.drawHUD(capCtx, Object.assign({}, hudOpts, { clock: 21 * 60 + 10 }));
-      warnOk = seen.some((s) => /ДО КОНЦА СМЕНЫ 20 м/.test(s));
+      warnOk = seen.some((s) => /ДО КОНЦА 20 м/.test(s));
     } catch (e) {
       clockErr = e;
     } finally {
