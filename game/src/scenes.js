@@ -208,7 +208,6 @@
     var p = shopPanel();
     var compact = art.compact;
     var money = PVZ.state.data ? PVZ.state.data.money : 0;
-    var ts = compact ? 1.35 : 1;
     ctx.save();
     ctx.fillStyle = 'rgba(8,5,4,0.72)';
     ctx.fillRect(0, 0, 1280, 720);
@@ -217,16 +216,16 @@
       shadow: 22, seed: 2.2, border: 'rgba(255,210,160,0.24)'
     });
 
-    art.txt(ctx, this.title, p.x + 26, p.y + 40 * (compact ? 1.15 : 1), 22 * ts, '#ffd8a8', 800);
-    art.txt(ctx, this.subtitle, p.x + 26, p.y + 58 * (compact ? 1.3 : 1), 12 * ts, 'rgba(255,240,220,0.62)', 600);
-    art.txt(ctx, 'В кошельке', p.x + p.w - 70, p.y + (compact ? 18 : 26), (compact ? 9.5 : 10) * ts, 'rgba(255,236,214,0.62)', 800, 'right');
-    art.txt(ctx, U.fmtMoney(money), p.x + p.w - 70, p.y + (compact ? 56 : 52), (compact ? 19 : 22) * ts, '#ffd479', 800, 'right');
+    art.txt(ctx, this.title, p.x + 26, p.y + 40 * (compact ? 1.15 : 1), 22, '#ffd8a8', 800);
+    art.txt(ctx, this.subtitle, p.x + 26, p.y + 58 * (compact ? 1.3 : 1), 12, 'rgba(255,240,220,0.62)', 600);
+    art.txt(ctx, 'В кошельке', p.x + p.w - 70, p.y + (compact ? 18 : 26), compact ? 9.5 : 10, 'rgba(255,236,214,0.62)', 800, 'right');
+    art.txt(ctx, U.fmtMoney(money), p.x + p.w - 70, p.y + (compact ? 52 : 52), compact ? 19 : 22, '#ffd479', 800, 'right');
 
     if (this.showClose) {
       var sc = shopClose();
       var hovX = U.hit(sc, PVZ.input.x, PVZ.input.y);
       art.fillRR(ctx, sc.x, sc.y, sc.w, sc.h, 8, hovX ? '#e4572e' : 'rgba(255,255,255,0.1)');
-      art.txt(ctx, '✕', sc.x + sc.w / 2, sc.y + sc.h / 2 + 7, 18 * ts, '#fff', 700, 'center');
+      art.txt(ctx, '✕', sc.x + sc.w / 2, sc.y + sc.h / 2 + 7, 18, '#fff', 700, 'center');
     }
 
     this.tabRects().forEach(function (tb) {
@@ -234,7 +233,7 @@
       var hov = U.hit(tb.rect, PVZ.input.x, PVZ.input.y);
       art.fillRR(ctx, tb.rect.x, tb.rect.y, tb.rect.w, tb.rect.h, 10,
         active ? 'rgba(242,153,74,0.95)' : hov ? 'rgba(90,70,56,0.95)' : 'rgba(255,255,255,0.07)');
-      art.txt(ctx, tb.label, tb.rect.x + tb.rect.w / 2, tb.rect.y + tb.rect.h / 2 + 6, (compact ? 19 : 15) * (compact ? 1 : 1),
+      art.txt(ctx, tb.label, tb.rect.x + tb.rect.w / 2, tb.rect.y + tb.rect.h / 2 + 6, compact ? 16 : 15,
         active ? '#2a1a10' : '#f7ead8', 700, 'center');
     }, this);
 
@@ -257,16 +256,16 @@
       art.fillRR(ctx, iconX, iconY, iconS, iconS, 10, it.cat === 'decor' ? 'rgba(90,168,119,0.25)' : 'rgba(242,153,74,0.22)');
       art.txt(ctx, it.icon, iconX + iconS / 2, iconY + iconS / 2 + 8, (compact ? 28 : 25), '#ffd8a8', 700, 'center');
 
-      var tx0 = r.x + iconS + (compact ? 26 : 28);
+      var tx0 = r.x + iconS + (compact ? 24 : 28);
       var rightW = compact ? 150 : 142;
       var descW = Math.max(110, r.w - (tx0 - r.x) - rightW - 12);
-      var nameSize = compact ? 19 : 16;
-      var descSize = compact ? 14 : 11;
+      var nameSize = compact ? 17 : 16;
+      var descSize = compact ? 13 : 11;
       var descLine = compact ? 16 : 13;
-      var priceSize = compact ? 19 : 15;
-      var subSize = compact ? 13 : 10;
-      var nameY = r.y + (compact ? 30 : 25);
-      var descY = r.y + (compact ? 50 : 46);
+      var priceSize = compact ? 18 : 15;
+      var subSize = compact ? 12 : 10;
+      var nameY = r.y + (compact ? 28 : 25);
+      var descY = r.y + (compact ? 48 : 46);
       var rightX = r.x + r.w - 16;
 
       var nameFit = art.fitTxt(ctx, it.name, descW + 6, nameSize, 700, compact ? 13 : 11);
@@ -307,7 +306,7 @@
         chipBg = 'rgba(90,168,119,0.22)'; chipFg = '#8fe0a8'; chipText = 'МАКС';
       } else if (owned) {
         art.txt(ctx, tier.name.toUpperCase(), rightX, nameY + 2, subSize, tier.color, 800, 'right');
-        art.txt(ctx, U.fmtMoney(nextCost), rightX, nameY + 22, priceSize, afford ? '#ffd479' : 'rgba(255,150,120,0.9)', 800, 'right');
+        art.txt(ctx, U.fmtMoney(nextCost), rightX, nameY + 24, priceSize, afford ? '#ffd479' : 'rgba(255,150,120,0.9)', 800, 'right');
         chipText = afford ? 'УЛУЧШИТЬ' : 'НЕ ХВАТАЕТ';
         if (!afford) { chipBg = 'rgba(255,150,120,0.14)'; chipFg = 'rgba(255,170,145,0.9)'; }
       } else {
@@ -315,9 +314,9 @@
         if (!afford) { chipBg = 'rgba(255,150,120,0.14)'; chipFg = 'rgba(255,170,145,0.9)'; chipText = 'НЕ ХВАТАЕТ'; }
       }
       art.fillRR(ctx, chipX, chipY, chipW, chipH, 8, chipBg);
-      art.txt(ctx, chipText, chipX + chipW / 2, chipY + chipH / 2 + 5, compact ? 12 : 10.5, chipFg, 800, 'center');
+      art.txt(ctx, chipText, chipX + chipW / 2, chipY + chipH / 2 + 5, compact ? 11 : 10.5, chipFg, 800, 'center');
       var levelText = owned ? (level >= 3 ? 'максимальный уровень' : 'след: ' + PVZ.tier(level + 1).name) : '3 уровня прокачки';
-      art.txt(ctx, levelText, tx0, r.y + r.h - (compact ? 16 : 14), compact ? 12 : 9.5, 'rgba(255,228,190,0.62)', 600);
+      art.txt(ctx, levelText, tx0, r.y + r.h - (compact ? 16 : 14), compact ? 11 : 9.5, 'rgba(255,228,190,0.62)', 600);
     });
 
     // подсказка внизу панели (на крупном шрифте не помещается — скрываем)
@@ -334,7 +333,7 @@
 
     // страницы
     if (this.pages() > 1) {
-      var py = p.y + p.h - 40;
+      var py = p.y + p.h - 48;
       var prev = { x: p.x + p.w / 2 - 110, y: py - 8, w: 90, h: 30 };
       var next = { x: p.x + p.w / 2 + 20, y: py - 8, w: 90, h: 30 };
       var ph = U.hit(prev, PVZ.input.x, PVZ.input.y), nh = U.hit(next, PVZ.input.x, PVZ.input.y);
@@ -349,7 +348,7 @@
       var alpha = U.clamp(this.msgT, 0, 1);
       ctx.save();
       ctx.globalAlpha = alpha;
-      art.txt(ctx, this.msg, p.x + p.w / 2, p.y + p.h - 12, 14, '#ffd8a8', 700, 'center');
+      art.txt(ctx, this.msg, p.x + p.w / 2, p.y + p.h - 10, 14, '#ffd8a8', 700, 'center');
       ctx.restore();
     }
     ctx.restore();
@@ -373,7 +372,7 @@
     }
     if (this.pages() > 1) {
       var p = shopPanel();
-      var py = p.y + p.h - 40;
+      var py = p.y + p.h - 48;
       var prev = { x: p.x + p.w / 2 - 110, y: py - 8, w: 90, h: 30 };
       var next = { x: p.x + p.w / 2 + 20, y: py - 8, w: 90, h: 30 };
       if (U.hit(prev, x, y)) { this.page = (this.page + this.pages() - 1) % this.pages(); PVZ.audio.ui(); return { action: 'page' }; }
@@ -7439,7 +7438,7 @@
     }
 
     function cellRects() {
-      var gx = 350, gy = 174, gw = 700, gh = 348;
+      var gx = 290, gy = 174, gw = 800, gh = 348;
       var cw = gw / sys.COLS, ch = gh / sys.ROWS;
       var out = [];
       for (var r = 0; r < sys.ROWS; r++) {
@@ -8479,21 +8478,39 @@
         var order = busy[cell.id];
         var isDrop = dragging && overCell === cell.id;
         var okDrop = isDrop && st.drag.order && canDrop(st.drag.order, cell.id);
+        var isTarget = st.targetCell === cell.id;
+        var placingOk = !!(st.placing && !order && sys.cellAllowsSize(cell.id, st.placing.size));
         art.fillRR(ctx, cell.x, cell.y, cell.w, cell.h, 8,
-          isDrop ? (okDrop ? 'rgba(127,224,160,0.28)' : 'rgba(228,87,46,0.28)') : hov ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)');
+          isDrop ? (okDrop ? 'rgba(127,224,160,0.28)' : 'rgba(228,87,46,0.28)')
+            : isTarget ? 'rgba(255,200,120,0.16)'
+              : placingOk ? 'rgba(127,224,160,0.09)'
+                : hov ? 'rgba(255,255,255,0.1)'
+                  : order ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.11)');
         // ровная рамка без пунктира: нужную ячейку игрок ищет сам
-        art.strokeRR(ctx, cell.x + 4, cell.y + 4, cell.w - 8, cell.h - 8, 6,
-          isDrop ? (okDrop ? '#8fe0a8' : '#ff9d7a') : hov ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.14)',
-          isDrop ? 3 : 1.5);
-        art.txt(ctx, cell.id, cell.x + 12, cell.y + 24, 12, 'rgba(255,255,255,0.5)', 700);
+        if (isTarget) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(255,200,120,0.85)';
+          ctx.shadowBlur = 18;
+          art.strokeRR(ctx, cell.x + 4, cell.y + 4, cell.w - 8, cell.h - 8, 6, '#ffcf7a', 3);
+          ctx.restore();
+        } else {
+          art.strokeRR(ctx, cell.x + 4, cell.y + 4, cell.w - 8, cell.h - 8, 6,
+            isDrop ? (okDrop ? '#8fe0a8' : '#ff9d7a')
+              : placingOk ? 'rgba(127,224,160,0.55)'
+                : hov ? 'rgba(255,255,255,0.32)'
+                  : order ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.09)',
+            isDrop ? 3 : 1.5);
+        }
+        art.txt(ctx, cell.id, cell.x + 12, cell.y + 24, 12, isTarget ? '#ffe0ad' : 'rgba(255,255,255,0.55)', 700);
+        if (isTarget) art.txt(ctx, 'ЦЕЛЬ', cell.x + cell.w - 12, cell.y + 24, 9.5, '#ffcf7a', 800, 'right');
         if (order) {
           if (order.state === 'placing') {
             art.txt(ctx, 'резерв', cell.x + cell.w / 2, cell.y + cell.h / 2, 13, 'rgba(255,200,120,0.8)', 700, 'center');
             return;
           }
           var hidden = dragging && st.drag.order === order;
-          var bw = Math.min(cell.w - 34, 190), bh = Math.min(cell.h - 58, 92);
-          var bx = cell.x + (cell.w - bw) / 2, by = cell.y + 32;
+          var bw = Math.min(cell.w - 24, 210), bh = Math.min(cell.h - 52, 100);
+          var bx = cell.x + (cell.w - bw) / 2, by = cell.y + 26;
           if (!hidden) {
             if (hov) {
               ctx.save();
@@ -8503,13 +8520,21 @@
               ctx.restore();
             }
             art.drawParcel(ctx, bx, by, bw, bh, { seed: order.code.charCodeAt(0) % 6, code: order.code });
+            if (order.size) {
+              var szCol = order.size === 'L' ? '#e4572e' : order.size === 'M' ? '#c9a227' : '#5aa877';
+              var sb = { x: bx + bw - 25, y: by + 5, w: 19, h: 15 };
+              art.fillRR(ctx, sb.x, sb.y, sb.w, sb.h, 7, 'rgba(18,24,24,0.78)');
+              art.strokeRR(ctx, sb.x, sb.y, sb.w, sb.h, 7, szCol, 1.2);
+              art.txt(ctx, order.size, sb.x + sb.w / 2, sb.y + 11.5, 8.5, '#fff', 800, 'center');
+            }
           } else {
             art.fillRR(ctx, bx, by, bw, bh, 8, 'rgba(255,255,255,0.06)');
             art.strokeRR(ctx, bx, by, bw, bh, 8, 'rgba(255,255,255,0.18)', 1.5);
           }
-          art.txt(ctx, order.item, cell.x + cell.w / 2, cell.y + cell.h - 12, 11, 'rgba(255,255,255,0.85)', 600, 'center');
+          var itemFit = art.fitTxt(ctx, order.item, cell.w - 20, 12, 600, 9);
+          art.txt(ctx, itemFit.text, cell.x + cell.w / 2, cell.y + cell.h - 10, itemFit.size, 'rgba(255,255,255,0.9)', 600, 'center');
         } else {
-          art.txt(ctx, 'пусто', cell.x + cell.w / 2, cell.y + cell.h / 2, 12, 'rgba(255,255,255,0.22)', 600, 'center');
+          art.txt(ctx, 'пусто', cell.x + cell.w / 2, cell.y + cell.h / 2, 12, 'rgba(255,255,255,0.18)', 600, 'center');
         }
       });
 
@@ -8528,7 +8553,13 @@
           } else {
             art.strokeRR(ctx, t.x, t.y, t.w, t.h, 8, 'rgba(255,200,120,0.35)', 1.4);
           }
-          if (t.order.size === 'L') art.txt(ctx, 'L', t.x + t.w - 10, t.y + 16, 11, 'rgba(255,230,180,0.9)', 800, 'right');
+          if (t.order.size) {
+            var tszCol = t.order.size === 'L' ? '#e4572e' : t.order.size === 'M' ? '#c9a227' : '#5aa877';
+            var tsb = { x: t.x + t.w - 19, y: t.y + 4, w: 15, h: 13 };
+            art.fillRR(ctx, tsb.x, tsb.y, tsb.w, tsb.h, 6, 'rgba(18,24,24,0.78)');
+            art.strokeRR(ctx, tsb.x, tsb.y, tsb.w, tsb.h, 6, tszCol, 1.1);
+            art.txt(ctx, t.order.size, tsb.x + tsb.w / 2, tsb.y + 10, 7.5, '#fff', 800, 'center');
+          }
         });
       } else if (st.phase === 'morning') {
         art.txt(ctx, 'Поставка разложена', 640, 578, 15, 'rgba(255,255,255,0.45)', 700, 'center');
