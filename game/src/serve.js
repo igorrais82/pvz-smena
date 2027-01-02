@@ -515,6 +515,48 @@
           reply: 'Склад проверил. Ну хорошо. Пойду домой проверять ещё раз.'
         }
       ]
+    },
+    {
+      id: 'kid_cat', scene: 'family', cond: 'kid_cat', title: 'Ребёнок и кот',
+      text: 'Пока мама получает посылку, малыш играет с котом: «Кис-кис! Он мой самый лучший друг!»',
+      choices: [
+        {
+          label: 'Погладить кота вместе с ребёнком', hint: 'недолго · приятно',
+          fx: { time: 2, rating: 0.05 }, tip: 40,
+          reply: 'Малыш смеётся: «Он мурлычет как трактор!» Мама довольно улыбается.'
+        },
+        {
+          label: 'Предложить ребёнку наклейку с котиком', hint: 'быстро · весело',
+          fx: { time: 1, rating: 0.04 }, tip: 30,
+          reply: '«Ура, наклейка! Смотри, мам, это наш кот!»'
+        },
+        {
+          label: 'Поторопить: «Нам ещё других обслуживать»', hint: 'быстро · сухо',
+          fx: { time: 1, rating: -0.02 },
+          reply: 'Мама поджимает губы, а малыш на прощание машет коту ладошкой.'
+        }
+      ]
+    },
+    {
+      id: 'cookie_thanks', scene: 'item', cond: 'cookie', title: 'Печенье от покупателя',
+      text: 'Покупатель улыбается: «Спасибо за скорость! Вот вам домашнее печенье к чаю — угощайтесь».',
+      choices: [
+        {
+          label: 'Принять печенье и поблагодарить', hint: 'приятно · +репутация',
+          fx: { time: 1, rating: 0.05 }, tip: 30,
+          reply: '«Приятного аппетита! Вы тут молодцы».'
+        },
+        {
+          label: 'Предложить оставить отзыв в приложении', hint: 'быстро · +репутация',
+          fx: { time: 1, rating: 0.06 }, tip: 20,
+          reply: '«Уже пишу! Пять звёзд и спасибо за печенье тоже упомяну».'
+        },
+        {
+          label: 'Вежливо отказаться, но пожелать хорошего дня', hint: 'быстро · нейтрально',
+          fx: { time: 1, rating: 0.02 },
+          reply: '«Как хотите! Тогда я сама съем. Хорошего дня!»'
+        }
+      ]
     }
   ];
 
@@ -612,6 +654,12 @@
       });
     }
     if (!pool.length) pool = S.MOMENTS.filter(function (m) { return m.id === 'generic_check'; });
+    var condPool = S.MOMENTS.filter(function (m) {
+      if (m.cond === 'kid_cat') return c.mood === 'kid';
+      if (m.cond === 'cookie') return c.mood !== 'grumpy' && c.mood !== 'hurry';
+      return false;
+    });
+    if (condPool.length && U.chance(0.42)) pool = condPool;
     // подряд одна и та же сценка не выпадает
     var fresh = pool.filter(function (m) { return recent.indexOf(m.id) < 0; });
     var m = U.pick(fresh.length ? fresh : pool);
@@ -1340,6 +1388,159 @@
           ]
         }
       ]
+    },
+    {
+      id: 'master', day: 3, at: 15 * 60, extra: true, scene: 'inspect',
+      name: 'Виктор', last: 'Петрович', role: 'мастер по ремонту техники',
+      mood: 'diy', moodIcon: '🔧', moodLabel: 'деловит',
+      look: {
+        female: false, skin: 1, hair: '#5a4a3a', style: 'short', shirt: '#4f6f8a',
+        pants: '#3a4048', coat: '#5a6a4e', expr: 'neutral', glasses: true,
+        hat: 'cap', hatColor: '#3f6f9a', beard: true, bangs: false, build: 1.08, headScale: 1.0
+      },
+      announce: 'Мастер по ремонту техники пришёл проверить оборудование.',
+      warning: '',
+      intro: 'Здравствуйте! Я мастер по ремонту. Говорят, у вас техника иногда капризничает?',
+      steps: [
+        {
+          text: 'Давайте быстро проверим: сканер или терминал? Можно устроить короткую диагностику.',
+          choices: [
+            {
+              label: 'Просто поблагодарить', hint: 'без проверки', next: 1,
+              fx: { time: 1, rating: 0.02 },
+              reply: 'Понимаю, время дорого. Если что — вызывайте.'
+            },
+            {
+              label: 'Проверить сканер', hint: 'короткая мини-игра',
+              qte: 'timing', qteTitle: 'Проверка сканера', qteSub: 'Нажмите, когда бегунок в зелёной зоне',
+              qteWin: 60, qteRating: 0.04, ok: 1, bad: 1,
+              qteOkReply: 'Сканер откалиброван — теперь читает с первого раза.', qteFailReply: 'Сканер ещё капризничает, но мастер подкрутил шестерёнку.'
+            },
+            {
+              label: 'Проверить терминал', hint: 'короткая мини-игра',
+              qte: 'rapid', qteTitle: 'Проверка терминала', qteSub: 'Быстро нажимайте на кнопку проверки',
+              qteWin: 50, qteRating: 0.04, ok: 1, bad: 1,
+              qteOkReply: 'Терминал отвечает мгновенно — печать и оплата в порядке.', qteFailReply: 'Терминал подтормаживает, но мастер обещал вернуться.'
+            }
+          ]
+        },
+        {
+          text: 'Готово! Если техника снова заупрямится — вызывайте, подкрутим.',
+          choices: [
+            { label: 'Пожать руку', hint: '+репутация', fx: { time: 1, rating: 0.03 }, peace: true, reply: 'Мастер уходит, довольно кивая.' },
+            { label: 'Записать визит в журнал', hint: '+репутация', fx: { time: 1, rating: 0.02 }, peace: true, reply: 'Запись сделана, мастер уходит.' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'catthief', day: 5, at: 16 * 60, extra: true, scene: 'item',
+      name: 'Барсик', last: '', role: 'кот-вор',
+      mood: 'chatty', moodIcon: '🐈', moodLabel: 'хитрый',
+      look: {
+        female: false, skin: 2, hair: '#2a2420', style: 'short', shirt: '#3a3f4a',
+        pants: '#262b34', coat: '#222831', expr: 'happy', glasses: false,
+        hat: 'beanie', hatColor: '#4a4f5a', beard: false, bangs: false, build: 0.95, headScale: 1.08
+      },
+      announce: 'В зале заметили кота-вора: он положил глаз на игрушку или чек.',
+      warning: '',
+      intro: 'Мяу! Этот пакет с игрушкой выглядит подозрительно... Я его, пожалуй, утащу.',
+      steps: [
+        {
+          text: 'Кот-вор уже тянет лапу к игрушке. Что делать?',
+          choices: [
+            {
+              label: 'Поймать кота-вора', hint: 'шанс 60% · +репутация',
+              roll: 0.6, ok: 1, bad: 2, fx: { time: 1, rating: 0.04 },
+              reply: 'Кот недовольно мяукнул, но игрушку оставил.'
+            },
+            {
+              label: 'Подкупить печеньем', hint: '−25 ₽ · без риска', next: 3,
+              fx: { money: -25, rating: 0.02 },
+              reply: 'Кот съел печенье и довольно замурчал.'
+            },
+            {
+              label: 'Отпустить с игрушкой', hint: '−репутация', next: 2,
+              fx: { rating: -0.03 },
+              reply: 'Кот схватил игрушку и был таков.'
+            }
+          ]
+        },
+        {
+          text: 'Кот-вор пойман! Игрушка спасена, а кот смотрит с достоинством.',
+          choices: [
+            { label: 'Погладить кота', hint: '+настроение', fx: { time: 1, rating: 0.02 }, next: 3, reply: 'Кот зажмурился и замурчал.' },
+            { label: 'Отпустить', hint: 'без последствий', fx: { time: 1 }, next: 3, reply: 'Кот гордо удалился.' }
+          ]
+        },
+        {
+          text: 'Кот оказался быстрее и утащил игрушку. На полу осталась только шерстинка.',
+          choices: [
+            { label: 'Вздохнуть', hint: '−репутация', fx: { time: 1, rating: -0.02 }, next: 3, reply: 'Надо будет записать это в журнал.' },
+            { label: 'Пообещать печенье', hint: '+репутация', fx: { time: 1, rating: 0.02 }, next: 3, reply: 'Кот вернулся, услышав знакомое слово.' }
+          ]
+        },
+        {
+          text: 'Кот-вор удалился, оставив послевкусие загадки.',
+          choices: [
+            { label: 'До свидания', hint: 'быстро', fx: { time: 1, rating: 0.01 }, peace: true, reply: 'До новых встреч, усатый.' },
+            { label: 'Записать в журнал', hint: '+репутация', fx: { time: 1, rating: 0.02 }, peace: true, reply: 'Запись о коте-воре сделана.' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'photographer', day: 7, at: 15 * 60, extra: true, scene: 'camera',
+      name: 'Алиса', last: 'Кадрова', role: 'фотограф',
+      mood: 'chatty', moodIcon: '📷', moodLabel: 'вдохновлена',
+      look: {
+        female: true, skin: 1, hair: '#6a3a2a', style: 'bob', shirt: '#c96a5a',
+        pants: '#3a4048', coat: '#7a4a5a', expr: 'happy', glasses: true,
+        hat: null, beard: false, bangs: true, build: 0.98, headScale: 1.04
+      },
+      announce: 'В зал пришла фотограф — хочет снять ПВЗ для городской афиши.',
+      warning: '',
+      intro: 'Здравствуйте! Я фотограф. Хочу снять ваш пункт для городской афиши!',
+      steps: [
+        {
+          text: 'Что поставим в кадр?',
+          choices: [
+            {
+              label: 'Снять кота', hint: 'уют · +репутация', roll: 0.7, ok: 1, bad: 2,
+              fx: { time: 2, rating: 0.03 }, reply: 'Кот позировал как настоящая звезда.'
+            },
+            {
+              label: 'Снять стеллаж', hint: 'порядок · +репутация', roll: 0.75, ok: 1, bad: 2,
+              fx: { time: 2, rating: 0.03 }, reply: 'Стеллаж получился ровным и красивым.'
+            },
+            {
+              label: 'Снять сотрудника', hint: 'портрет · +чаевые', tip: 80, next: 1,
+              fx: { time: 2, rating: 0.04 }, reply: 'Улыбнитесь! Кадр получился отличный.'
+            }
+          ]
+        },
+        {
+          text: 'Кадр получился отличный! Так и просится на афишу.',
+          choices: [
+            { label: 'Попросить фото', hint: '+настроение', fx: { time: 1, rating: 0.03 }, next: 3, reply: 'Фотограф пообещала прислать снимок.' },
+            { label: 'Предложить афишу', hint: '+репутация', fx: { time: 1, rating: 0.04 }, next: 3, reply: 'Отличная идея! Так и сделаем.' }
+          ]
+        },
+        {
+          text: 'Кадр смазался — кот убежал, а стеллаж вышел криво.',
+          choices: [
+            { label: 'Попробовать ещё раз', hint: 'ещё попытка', roll: 0.6, ok: 1, bad: 3, fx: { time: 1, rating: 0.01 }, reply: 'Вторая попытка получилась лучше.' },
+            { label: 'Улыбнуться', hint: '+настроение', fx: { time: 1, rating: 0.02 }, next: 3, reply: 'Ничего, в следующий раз получится.' }
+          ]
+        },
+        {
+          text: 'Фотограф ушла довольная, пообещав прислать афишу.',
+          choices: [
+            { label: 'Проводить', hint: '+репутация', fx: { time: 1, rating: 0.02 }, peace: true, reply: 'До встречи на афише!' },
+            { label: 'Помахать', hint: 'быстро', fx: { time: 1, rating: 0.01 }, peace: true, reply: 'Фотограф скрылась за дверью.' }
+          ]
+        }
+      ]
     }
   ];
 
@@ -1377,8 +1578,13 @@
     var story = !(PVZ.state && PVZ.state.endless && PVZ.state.endless());
     var def = null;
     if (story) {
-      for (var i = 0; i < S.SPECIALS.length; i++) {
-        if (S.SPECIALS[i].day === day) { def = S.SPECIALS[i]; break; }
+      // основной гость дня, а после него — дополнительный (если он есть)
+      var candidates = S.SPECIALS.filter(function (s) { return s.day === day; });
+      for (var i = 0; i < candidates.length; i++) {
+        if (S.seen(candidates[i].id, data) == null) {
+          if (!candidates[i].extra) { def = candidates[i]; break; }
+          if (!def) def = candidates[i];
+        }
       }
     } else if (day >= 2) {
       // в бесконечном режиме гости идут по кругу, начиная со второй смены

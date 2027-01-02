@@ -102,6 +102,16 @@
       patience: 1.06, spawn: 1, tip: 1, rating: 1.05, supply: 0, events: 0.55
     },
     {
+      id: 'pets', icon: '🐾', label: 'день питомцев', color: '#f2a65a',
+      desc: 'С питомцами больше уюта и чаевых, но животные могут напугать очередь или утащить бумажку.',
+      patience: 1.06, spawn: 0.95, tip: 1.3, rating: 0.9, supply: 0
+    },
+    {
+      id: 'birthday', icon: '🎂', label: 'день рождения ПВЗ', color: '#ffd479',
+      desc: 'Шарики, праздничное настроение и особые гости. За каждую выдачу — праздничный бонус.',
+      patience: 0.94, spawn: 0.9, tip: 1.2, rating: 1, supply: 0, bonusPerIssue: 40
+    },
+    {
       id: 'quiet', icon: '🌙', label: 'тихий день', color: '#9fd6c6',
       desc: 'Людей мало и план скромнее — можно выдохнуть.',
       patience: 0.92, spawn: 1.18, tip: 0.95, rating: 1, supply: 0, planAdd: -3
@@ -2584,6 +2594,14 @@
       if (kind === 'pickup' || kind === 'return' || kind === 'question' || kind === 'resolve' || kind === 'story') {
         c.talkTopic = PVZ.talks ? PVZ.talks.pickTopic(PVZ.state.data, c) : null;
       }
+      if (mod.id === 'pets' && kind !== 'shady' && kind !== 'guest' && kind !== 'cat_story' && U.chance(0.55)) {
+        c.pet = U.chance(0.55) ? 'cat' : 'dog';
+      }
+      if (mod.id === 'birthday' && kind !== 'shady' && kind !== 'guest' && kind !== 'cat_story' && U.chance(0.45)) {
+        c.hat = 'party';
+        c.hatColor = U.pick(['#ff8a6a', '#ffd479', '#8fe0a8', '#8fb8e0', '#d9a2e8']);
+        c.bdayGuest = true;
+      }
       c.talon = st.talon++;
       c.patience = 1;
       c.state = 'queue';
@@ -2922,6 +2940,11 @@
       }
       var pay = TARIFF.issue;
       if (c && c.arrived && c.atT < 26) pay += TARIFF.issueFast;
+      var bdayBonus = (st.dayMod && st.dayMod.bonusPerIssue) || 0;
+      if (bdayBonus) {
+        pay += bdayBonus;
+        addFloater('🎂 +' + bdayBonus + ' ₽', 520, 468, '#ffd479', 1.3);
+      }
       st.stats.revenue += pay;
       PVZ.state.addMoney(pay);
       PVZ.state.addRating(0.045 * (st.mods.rating || 1));
@@ -3760,6 +3783,31 @@
             if (ch.enrage) { enrageSpecial(c, ch.reply); return; }
             if (ch.peace) { finishSpecial(c, true, ch.reply); return; }
             var next = ch.next != null ? ch.next : idx + 1;
+            if (ch.qte) {
+              startQTE({
+                type: ch.qte,
+                title: ch.qteTitle || 'Проверка',
+                sub: ch.qteSub || '',
+                onDone: function (ok) {
+                  if (ok) {
+                    if (ch.qteWin) {
+                      PVZ.state.addMoney(ch.qteWin);
+                      st.stats.revenue += ch.qteWin;
+                      PVZ.audio.coin();
+                    }
+                    if (ch.qteRating) PVZ.state.addRating(ch.qteRating);
+                  } else {
+                    if (ch.qteFailRating) PVZ.state.addRating(ch.qteFailRating);
+                    if (ch.qteFailTime) PVZ.state.addMinutes(ch.qteFailTime);
+                  }
+                  var nx = ok ? (ch.ok != null ? ch.ok : next) : (ch.bad != null ? ch.bad : next);
+                  var rp = ok ? (ch.qteOkReply || ch.reply) : (ch.qteFailReply || ch.reply);
+                  if (def.steps[nx]) openSpecialStep(c, def, nx, rp);
+                  else finishSpecial(c, true, rp);
+                }
+              });
+              return;
+            }
             if (ch.roll != null) next = U.chance(ch.roll) ? ch.ok : ch.bad;
             if (def.steps[next]) openSpecialStep(c, def, next, ch.reply);
             else finishSpecial(c, true, ch.reply);
@@ -8181,6 +8229,23 @@
           triggerEvent();
           st.eventT = U.rand(Math.max(9, 20 - st.day * 1.2), Math.max(14, 30 - st.day * 1.1)) * ((st.dayMod && st.dayMod.events) || 1);
         }
+        if (st.dayMod && st.dayMod.id === 'pets' && !(st.tut && st.tut.on)) {
+          st.petEventT = (st.petEventT == null ? U.rand(30, 45) : st.petEventT) - dt;
+          if (st.petEventT <= 0) {
+            st.petEventT = U.rand(38, 60);
+            var anyPet = st.queue.some(function (q) { return q.pet; }) || !!(st.customer && st.customer.pet);
+            if (anyPet && st.doorOpen) {
+              if (st.queue.length && U.chance(0.55)) {
+                st.queue.forEach(function (q) { q.patience = Math.max(0.08, q.patience - U.rand(0.07, 0.12)); });
+                msg('Питомец выскочил к очереди и напугал покупателей — терпение упало.', 'bad');
+                PVZ.audio.bad();
+              } else {
+                PVZ.state.addMinutes(1);
+                msg('Питомец утащил бумажку со стола — минута на поиск.', 'info');
+              }
+            }
+          }
+        }
       }
 
       if (st.phase === 'evening') {
@@ -8259,6 +8324,7 @@
           handoff: st.handoff,
           cat: PVZ.state.data.cat,
           catAnim: st.catAnim && st.catAnim.anim,
+          festive: !!(st.dayMod && st.dayMod.id === 'birthday'),
           phone: null
         });
         if (!st.lightsOn) {
@@ -8270,7 +8336,7 @@
           art.txt(ctx, 'Выключатель в зале — дверь справа', 640, 278, 13, 'rgba(255,240,220,0.4)', 600, 'center');
         }
       } else if (st.view === 'hall') {
-        art.drawHallScene(ctx, { t: st.t, night: night, doorOpen: st.doorOpen, fittingBusy: st.fitting.length > 0, lightsOn: st.lightsOn });
+        art.drawHallScene(ctx, { t: st.t, night: night, doorOpen: st.doorOpen, fittingBusy: st.fitting.length > 0, lightsOn: st.lightsOn, festive: !!(st.dayMod && st.dayMod.id === 'birthday') });
         drawSuspicious(ctx);
         if (st.phase === 'evening') st.dust.forEach(function (d) { if (!d.done) drawDust(ctx, d); });
         if (st.lateWaiting && !st.doorOpen) drawLateSilhouette(ctx);
