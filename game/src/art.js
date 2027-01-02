@@ -5735,7 +5735,7 @@
       var rugTopY = -rugH / 2, rugBotY = rugH / 2;
       // длинный ковёр тянется до правого края, к стойке выдачи заказов
       ctx.save();
-      ctx.translate(1240 - rugW / 2, 610);
+      ctx.translate(1268 - rugW / 2, 610);
       // мягкая тень под ковром
       ctx.beginPath();
       ctx.ellipse(0, 3, rugW / 2 + 8, rugH / 2 + 4, 0, 0, Math.PI * 2);
