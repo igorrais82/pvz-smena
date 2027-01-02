@@ -6795,11 +6795,11 @@
     // пакет внутри
     if (open > 0.4 && !(u.product > 0.25)) {
       var ba = U.clamp((open - 0.4) / 0.45, 0, 1) * bagT;
-      var lift = 44 * ba;
+      var lift = 6 * ba;
       ctx.save();
       // пакет лежит внутри коробки: не даём ему «протечь» на переднюю грань
       ctx.beginPath();
-      ctx.rect(360, 0, 640, 338);
+      ctx.rect(360, 0, 640, 344);
       ctx.clip();
       ctx.globalAlpha = ba * (u.product > 0.02 ? 0.5 : 0.9);
       ctx.translate(0, -lift);
@@ -6924,8 +6924,8 @@
     txt(ctx, 'ВСКРЫТИЕ ПОСЫЛКИ', 640, 42, 15, '#7a3b2e', 800, 'center');
     txt(ctx, 'заказ ' + (u.code || '—'), 640, 60, 11.5, 'rgba(70,82,92,0.6)', 700, 'center');
     var steps = ['Нож', 'Пакет', 'Товар'];
-    var stepIdx = phase === 'cut' || phase === 'opening' || phase === 'knifeIdle' || phase === 'lean' ? 0
-      : phase === 'bagCut' ? 1 : 2;
+    var stepIdx = phase === 'cut' || phase === 'knifeIdle' || phase === 'lean' ? 0
+      : phase === 'opening' || phase === 'scissorsIdle' || phase === 'bagCut' ? 1 : 2;
     for (var st2 = 0; st2 < 3; st2++) {
       var sx2 = 412 + st2 * 152;
       var on = st2 === stepIdx;
