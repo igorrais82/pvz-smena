@@ -7405,6 +7405,12 @@
       opts.danger ? 2 : 1.2);
   }
 
+  function hudRemainingText(minutes) {
+    var total = Math.max(0, Math.ceil(minutes));
+    var h = Math.floor(total / 60), m = total % 60;
+    return h > 0 ? (h + ' ч ' + m + ' м') : (m + ' м');
+  }
+
   function drawHUDCompact(ctx, o) {
     // В диалоге на телефоне HUD только мешает: лист тетради занимает экран.
     if (o.dialog) return;
@@ -7425,11 +7431,25 @@
     // правый край плашки — rightEdge
     hudNote(ctx, 16, 12, rightEdge - 16, 88, { r: 18, danger: lowRating, torn: true });
 
-    // день и место
-    txt(ctx, 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : ''), 36, 52, 26, ink, 800);
-    if (o.endless) txt(ctx, '∞', 276, 52, 24, money, 800, 'right');
-    var subm = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, 240, 17, 700, 13);
-    txt(ctx, subm.text, 36, 78, subm.size, sub, 700);
+    // день, место и часы смены
+    var dayStr = 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : '');
+    var daySize = o.winDay && o.day > 9 ? 24 : 26;
+    txt(ctx, dayStr, 36, 46, daySize, ink, 800);
+    if (o.endless) txt(ctx, '∞', 36 + txtW(ctx, dayStr, daySize, 800) + 8, 46, 21, money, 800);
+    var subm = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, o.clock != null ? 146 : 240, 15, 700, 11);
+    txt(ctx, subm.text, 36, 70, subm.size, sub, 700);
+    if (o.clock != null) {
+      var closeMin = o.closeAt != null ? o.closeAt : 21 * 60 + 30;
+      var remMin = Math.max(0, Math.ceil(closeMin - o.clock));
+      var remCol = remMin <= 30 ? bad : remMin <= 60 ? warn : '#5a6a78';
+      txt(ctx, U.fmtTime(o.clock), 282, 70, 17, ink, 800, 'right');
+      var remFit = fitTxt(ctx, 'ДО КОНЦА СМЕНЫ ' + hudRemainingText(remMin), 264, 13, 800, 9);
+      var remAlpha = remMin <= 15 ? 0.55 + 0.45 * Math.sin((o.t || 0) * 5) : 1;
+      ctx.save();
+      ctx.globalAlpha = remAlpha;
+      txt(ctx, remFit.text, 36, 91, remFit.size, remCol, 800);
+      ctx.restore();
+    }
 
     ctx.fillStyle = 'rgba(90,80,60,0.18)';
     [300, 500, 740].forEach(function (x) { ctx.fillRect(x, 26, 1, 60); });
@@ -7576,13 +7596,26 @@
     // правый край HUD: кнопок поверх канваса больше нет, используем всю ширину
     var rightEdge = 1280 - (art.safeRight || 0);
 
-    // день и фаза (часы переехали на рабочий стол и в ноутбук)
+    // день, фаза и часы смены (текущее время и сколько осталось до закрытия)
     hudNote(ctx, 20, 16, 236, 84, { r: 16, torn: true });
-    txt(ctx, 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : ''), 40, 52, o.winDay && o.day > 9 ? 24 : 27, ink, 800);
-    if (o.endless) txt(ctx, '∞', 240, 56, 24, money, 800, 'right');
+    txt(ctx, 'ДЕНЬ ' + o.day + (o.winDay ? ' / ' + o.winDay : ''), 40, 45, o.winDay && o.day > 9 ? 21 : 24, ink, 800);
+    if (o.endless) txt(ctx, '∞', 236, 45, 20, money, 800, 'right');
     var hudName = (PVZ.state && PVZ.state.title) ? PVZ.state.title() : 'ПВЗ №14';
-    var hudNameFit = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, 200, 12, 700, 8);
-    txt(ctx, hudNameFit.text, 40, 78, hudNameFit.size, sub, 700);
+    var clockShown = o.clock != null;
+    var hudNameFit = fitTxt(ctx, (phaseNames[o.phase] || '') + ' · ' + hudName, clockShown ? 132 : 200, 11, 700, 8);
+    txt(ctx, hudNameFit.text, 40, 66, hudNameFit.size, sub, 700);
+    if (clockShown) {
+      var closeAtMin = o.closeAt != null ? o.closeAt : 21 * 60 + 30;
+      var leftMin = Math.max(0, Math.ceil(closeAtMin - o.clock));
+      var leftCol = leftMin <= 30 ? bad : leftMin <= 60 ? warn : sub;
+      txt(ctx, U.fmtTime(o.clock), 236, 66, 16, ink, 800, 'right');
+      var leftFit = fitTxt(ctx, 'ДО КОНЦА СМЕНЫ ' + hudRemainingText(leftMin), 196, 10.5, 800, 8);
+      var leftAlpha = leftMin <= 15 ? 0.55 + 0.45 * Math.sin((o.t || 0) * 5) : 1;
+      ctx.save();
+      ctx.globalAlpha = leftAlpha;
+      txt(ctx, leftFit.text, 40, 86, leftFit.size, leftCol, 800);
+      ctx.restore();
+    }
 
     // выручка смены + рейтинг; низкий рейтинг подсвечиваем
     var lowRating = o.rating < (o.ratingWarn || 3.5);

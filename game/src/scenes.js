@@ -8413,6 +8413,7 @@
         t: st.t,
         phase: st.phase,
         clock: st.clock,
+        closeAt: CLOSE_LIMIT,
         money: PVZ.state.data.money,
         revenue: st.stats.revenue,
         rating: PVZ.state.data.rating,

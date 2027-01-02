@@ -2221,6 +2221,50 @@ PVZ.input.down = false;
     PVZ.state.signStyle() === 'neon' && PVZ.state.data.settings.signStyle === 'neon');
 }
 
+  // --- часы смены в HUD: текущее время и остаток до закрытия
+  {
+    const seen = [];
+    const capCtx = new Proxy(ctxStub, {
+      get(t, p) {
+        if (p === 'fillText') return (s) => { seen.push(String(s)); };
+        return Reflect.get(t, p);
+      },
+      set(t, p, v) { return Reflect.set(t, p, v); }
+    });
+    const hudOpts = {
+      day: 3, winDay: 10, endless: false, ratingWarn: 3.5, t: 0, phase: 'day',
+      clock: 12 * 60, closeAt: 21 * 60 + 30, revenue: 120, rating: 4.5,
+      ratingLog: [], ratingTrend: 0, plan: { done: 2, plan: 7 }, objectives: [],
+      streak: 0, rush: null, dayMod: null, held: null, hint: null
+    };
+    const prevCompact = PVZ.art.compact;
+    const prevScale = PVZ.art.textScale;
+    let clockErr = null;
+    let deskOk = false, compOk = false, warnOk = false;
+    try {
+      PVZ.art.setTextScale(1);
+      PVZ.art.setCompact(false);
+      seen.length = 0;
+      PVZ.art.drawHUD(capCtx, hudOpts);
+      deskOk = seen.some((s) => s === '12:00') && seen.some((s) => /ДО КОНЦА СМЕНЫ 9 ч 30 м/.test(s));
+      PVZ.art.setCompact(true);
+      seen.length = 0;
+      PVZ.art.drawHUD(capCtx, hudOpts);
+      compOk = seen.some((s) => s === '12:00') && seen.some((s) => /ДО КОНЦА СМЕНЫ 9 ч 30 м/.test(s));
+      seen.length = 0;
+      PVZ.art.drawHUD(capCtx, Object.assign({}, hudOpts, { clock: 21 * 60 + 10 }));
+      warnOk = seen.some((s) => /ДО КОНЦА СМЕНЫ 20 м/.test(s));
+    } catch (e) {
+      clockErr = e;
+    } finally {
+      PVZ.art.setCompact(prevCompact);
+      PVZ.art.setTextScale(prevScale);
+    }
+    check('HUD показывает часы смены и время до закрытия (обычный и компактный)',
+      !clockErr && deskOk && compOk && warnOk,
+      clockErr ? String(clockErr) : JSON.stringify({ deskOk, compOk, warnOk, seen: seen.slice(-6) }));
+  }
+
   // --- компактный режим: подписи и суммы не должны наезжать друг на друга
   (function () {
     const prevTxt = PVZ.art.txt;
