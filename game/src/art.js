@@ -3490,27 +3490,32 @@
       }
     }
     if (scene === 'hall') {
-      balloons(105, 150, 0, 3);
-      balloons(1175, 155, 2, 3);
-      for (var i = 0; i < 12; i++) {
-        var fx = 320 + i * 55, fy = 104 + Math.sin(i * 0.9) * 6;
+      // свободные участки стены справа от входной двери, не задевая дверь, постер и стойку
+      balloons(842, 170, 0, 3);
+      balloons(1042, 170, 2, 3);
+      for (var i = 0; i < 5; i++) {
+        var fx = 812 + i * 46, fy = 106 + Math.sin(i * 0.9) * 5;
         ctx.beginPath();
-        ctx.moveTo(fx, fy); ctx.lineTo(fx + 26, fy); ctx.lineTo(fx + 13, fy + 24); ctx.closePath();
+        ctx.moveTo(fx, fy); ctx.lineTo(fx + 24, fy); ctx.lineTo(fx + 12, fy + 22); ctx.closePath();
         ctx.fillStyle = cols[i % cols.length];
         ctx.fill();
       }
     } else {
-      balloons(285, 155, 0, 3);
-      balloons(1015, 160, 2, 3);
-      for (var j = 0; j < 18; j++) {
-        var cxp = 250 + ((j * 97) % 760), cyp = 105 + ((j * 53) % 90);
-        ctx.save();
-        ctx.globalAlpha = 0.6;
-        ctx.fillStyle = cols[j % cols.length];
-        ctx.translate(cxp, cyp);
-        ctx.rotate(j * 0.7 + t * 0.2);
-        ctx.fillRect(-3, -1.5, 6, 3);
-        ctx.restore();
+      // по бокам от вывески: между дверью склада и стендом, и между постером и входом
+      balloons(296, 152, 0, 3);
+      balloons(1048, 158, 2, 3);
+      for (var side = 0; side < 2; side++) {
+        var bcx = side === 0 ? 296 : 1048;
+        for (var j = 0; j < 8; j++) {
+          var cxp = bcx - 38 + ((j * 29) % 76), cyp = 108 + ((j * 41) % 76);
+          ctx.save();
+          ctx.globalAlpha = 0.6;
+          ctx.fillStyle = cols[j % cols.length];
+          ctx.translate(cxp, cyp);
+          ctx.rotate(j * 0.7 + t * 0.2);
+          ctx.fillRect(-3, -1.5, 6, 3);
+          ctx.restore();
+        }
       }
     }
   }
