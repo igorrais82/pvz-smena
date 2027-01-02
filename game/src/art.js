@@ -3464,7 +3464,7 @@
     strokeRR(ctx, sx + 8, sy + 8, sw - 16, sh - 16, 12, 'rgba(255,248,232,0.75)', 1.2);
     ctx.restore();
     // неоновый логотип-коробка в круге
-    var icx = sx + 50, icy = sy + 43;
+    var icx = sx + 50, icy = sy + 39;
     ctx.save();
     ctx.shadowColor = brandColor;
     ctx.shadowBlur = 20 * pulse;
@@ -3489,31 +3489,34 @@
     ctx.fillStyle = 'rgba(255,248,232,0.75)';
     ctx.fillRect(-2, -12, 4, 24);
     ctx.restore();
-    // название: объёмная тень + неоновое свечение + светящаяся сердцевина
+    // название пункта — главный крупный элемент: светящаяся 3D-плашка
     var titleX = sx + 94, titleW = sw - 116;
     var titleCx = titleX + titleW / 2;
-    var signTitle = fitTxt(ctx, 'ПУНКТ ВЫДАЧИ ЗАКАЗОВ', titleW, 25, 900, 14);
-    txt(ctx, signTitle.text, titleCx + 2, sy + 39, signTitle.size, 'rgba(0,0,0,0.75)', 900, 'center');
+    var brandFit = fitTxt(ctx, brandName, 286, 22, 900, 12);
+    var brandW = Math.min(306, Math.max(142, txtW(ctx, brandFit.text, brandFit.size, 900) + 44));
+    var brandX = titleCx - brandW / 2, brandY = sy + 11, brandH = 34;
+    fillRR(ctx, brandX + 3, brandY + 4, brandW, brandH, 17, 'rgba(0,0,0,0.55)');
     ctx.save();
     ctx.shadowColor = brandColor;
-    ctx.shadowBlur = 18 * pulse;
-    txt(ctx, signTitle.text, titleCx, sy + 36, signTitle.size, '#ffe9c4', 900, 'center');
+    ctx.shadowBlur = 20 * pulse;
+    fillRR(ctx, brandX, brandY, brandW, brandH, 17, brandColor);
     ctx.restore();
-    txt(ctx, signTitle.text, titleCx, sy + 36, signTitle.size, '#fff9ec', 900, 'center');
-    // название пункта — светящаяся 3D-плашка
-    var brandFit = fitTxt(ctx, brandName, 200, 15, 900, 10);
-    var brandW = Math.min(220, Math.max(104, txtW(ctx, brandFit.text, brandFit.size, 900) + 38));
-    var brandX = titleCx - brandW / 2, brandY = sy + 46;
-    fillRR(ctx, brandX + 3, brandY + 4, brandW, 26, 13, 'rgba(0,0,0,0.55)');
+    strokeRR(ctx, brandX, brandY, brandW, brandH, 17, 'rgba(255,255,255,0.75)', 1.6);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(brandX + 12, brandY + 4, brandW - 24, 3);
+    var brandFs = brandFit.size * (art.textScale || 1);
+    var brandBase = brandY + brandH / 2 + brandFs * 0.32;
+    var brandFg = readableOn(brandColor);
+    txt(ctx, brandFit.text, titleCx + 1.5, brandBase + 2, brandFit.size, 'rgba(0,0,0,0.35)', 900, 'center');
+    txt(ctx, brandFit.text, titleCx, brandBase, brandFit.size, brandFg, 900, 'center');
+    // подпись «ПУНКТ ВЫДАЧИ ЗАКАЗОВ» — меньше и спокойнее, чтобы не спорить с названием
+    var signTitle = fitTxt(ctx, 'ПУНКТ ВЫДАЧИ ЗАКАЗОВ', titleW, 12, 800, 9);
     ctx.save();
     ctx.shadowColor = brandColor;
-    ctx.shadowBlur = 18 * pulse;
-    fillRR(ctx, brandX, brandY, brandW, 26, 13, brandColor);
+    ctx.shadowBlur = 6 * pulse;
+    txt(ctx, signTitle.text, titleCx, sy + 64, signTitle.size, 'rgba(255,244,222,0.92)', 800, 'center');
     ctx.restore();
-    strokeRR(ctx, brandX, brandY, brandW, 26, 13, 'rgba(255,255,255,0.7)', 1.5);
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.fillRect(brandX + 10, brandY + 4, brandW - 20, 3);
-    txt(ctx, brandFit.text, titleCx, brandY + 18, brandFit.size, readableOn(brandColor), 900, 'center');
+    txt(ctx, signTitle.text, titleCx, sy + 64, signTitle.size, '#fff4de', 800, 'center');
 
     // постер «возврат» на стене справа
     fillRR(ctx, 846, 192, 158, 116, 6, '#fff8ec');
