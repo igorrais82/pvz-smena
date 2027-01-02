@@ -3398,7 +3398,7 @@
     var handleTop = d.y + d.h * 0.5 - 16;
     var signY = d.y + (handleTop - d.y - signH) / 2;
     fillRR(ctx, signX, signY, signW, signH, 6, '#f5efdf');
-    txt(ctx, 'СКЛАД', signX + signW / 2, signY + 24, 20, P.ink, 800, 'center');
+    txt(ctx, 'СКЛАД', signX + signW / 2, signY + 23, 16.5, P.ink, 800, 'center');
     // лампа-индикатор склада в аккуратном корпусе
     var lampOn = !!env.warehouseLight;
     var lampX = d.x + d.w - 28, lampY = d.y + 24;
