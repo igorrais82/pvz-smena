@@ -3833,6 +3833,31 @@
         }
         return;
       }
+      // на стойке — карточка слева от новой вывески, чтобы не закрывать её
+      if (st.view === 'counter') {
+        var cw = 156, cx = 258, cy = 102;
+        var cLabelSize = 12, cHintSize = 9.5;
+        var cLines = U.wrapLines(ctx, label, cw - 24, cLabelSize, 800);
+        if (cLines.length > 4) {
+          cLines = cLines.slice(0, 4);
+          cLines[3] = cLines[3].replace(/\s+\S*$/, '') + '…';
+        }
+        var cHint = d.danger ? U.wrapLines(ctx, hint, cw - 24, cHintSize, 600).slice(0, 2) : [];
+        var cLh = art.compact ? 17 : 15;
+        var cHlh = art.compact ? 13 : 12;
+        var cBh = 10 + cLines.length * cLh + (cHint.length ? 4 + cHint.length * cHlh : 0) + 6;
+        art.paper(ctx, cx, cy, cw, cBh, {
+          r: 14, step: 18, margin: false, torn: false, tape: false, shadow: 8, seed: 4.1
+        });
+        art.strokeRR(ctx, cx, cy, cw, cBh, 14, d.danger ? 'rgba(184,86,74,0.6)' : 'rgba(120,95,70,0.4)', d.danger ? 2 : 1.2);
+        cLines.forEach(function (ln, i) {
+          art.txt(ctx, ln, cx + 12, cy + 21 + i * cLh, cLabelSize, d.danger ? '#b8564a' : '#7a3b2e', 800);
+        });
+        cHint.forEach(function (ln, i) {
+          art.txt(ctx, ln, cx + 12, cy + 21 + cLines.length * cLh + 2 + i * cHlh, cHintSize, 'rgba(90,74,66,0.8)', 600);
+        });
+        return;
+      }
       var w = Math.min(640, art.txtW(ctx, label, 15, 800) + 50);
       w = Math.ceil(w / 16) * 16;
       var by = 104;
