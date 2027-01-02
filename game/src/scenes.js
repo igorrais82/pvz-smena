@@ -8320,33 +8320,54 @@
         var border = bad ? 'rgba(184,86,74,0.65)' : good ? 'rgba(79,122,67,0.55)' : 'rgba(120,95,70,0.4)';
         var pbg = bad ? '#f0dcd3' : good ? '#e6efdd' : '#f7f0dd';
         var toastSize = art.compact ? 17 : 16;
-        var maxPaper = art.compact ? 1000 : 900;
-        var lines = U.wrapLines(ctx, st.msg, maxPaper - 56, toastSize, 700);
-        if (lines.length > 2) {
-          lines = lines.slice(0, 2);
-          lines[1] = lines[1].replace(/\s+\S*$/, '') + '…';
+        if (st.view === 'rack') {
+          // на стеллаже сообщение — отдельная заметка справа, чтобы не прятать подсказку «СЕЙЧАС»
+          var sideSize = art.compact ? 14 : 13;
+          var sideLh = art.compact ? 21 : 19;
+          var tw = 168, tx = 1098, ty = 108;
+          var slines = U.wrapLines(ctx, st.msg, tw - 28, sideSize, 700);
+          if (slines.length > 12) {
+            slines = slines.slice(0, 12);
+            slines[11] = slines[11].replace(/\s+\S*$/, '') + '…';
+          }
+          var sth = 18 + slines.length * sideLh + 10;
+          art.paper(ctx, tx, ty, tw, sth, {
+            bg: pbg, r: 16, step: 18, margin: false, torn: false, shadow: 8, seed: 6.2
+          });
+          art.strokeRR(ctx, tx, ty, tw, sth, 16, border, 1.6);
+          art.fillRR(ctx, tx + 8, ty + 10, 4, sth - 20, 2, border);
+          slines.forEach(function (ln, i) {
+            art.txt(ctx, ln, tx + 18, ty + 26 + i * sideLh, sideSize, '#2f3a45', 700);
+          });
+          ctx.restore();
+        } else {
+          var maxPaper = art.compact ? 1000 : 900;
+          var lines = U.wrapLines(ctx, st.msg, maxPaper - 56, toastSize, 700);
+          if (lines.length > 2) {
+            lines = lines.slice(0, 2);
+            lines[1] = lines[1].replace(/\s+\S*$/, '') + '…';
+          }
+          var maxLineW = lines.reduce(function (mx, ln) { return Math.max(mx, art.txtW(ctx, ln, toastSize, 700)); }, 0);
+          var w = Math.min(maxPaper, maxLineW + 56);
+          w = Math.ceil(w / 16) * 16;
+          var lineH = art.compact ? 22 : 20;
+          var th = lines.length === 1 ? 44 : (art.compact ? 66 : 60);
+          // на складе нижняя зона занята коробками — сообщение занимает полосу у края
+          var bottomZone = st.view === 'warehouse';
+          var toastY = bottomZone
+            ? (art.compact ? 708 - th : 712 - th)
+            : (art.compact ? 516 : 624);
+          art.paper(ctx, 640 - w / 2, toastY, w, th, {
+            bg: pbg, r: 20, step: 18, margin: false, torn: false, shadow: 8, seed: 6.2
+          });
+          art.strokeRR(ctx, 640 - w / 2, toastY, w, th, 20, border, 1.6);
+          art.fillRR(ctx, 640 - w / 2 + 10, toastY + 9, 4, th - 18, 2, border);
+          var firstY = lines.length === 1 ? toastY + 28 : toastY + (art.compact ? 25 : 23);
+          lines.forEach(function (ln, i) {
+            art.txt(ctx, ln, 640, firstY + i * lineH, toastSize, '#2f3a45', 700, 'center');
+          });
+          ctx.restore();
         }
-        var maxLineW = lines.reduce(function (mx, ln) { return Math.max(mx, art.txtW(ctx, ln, toastSize, 700)); }, 0);
-        var w = Math.min(maxPaper, maxLineW + 56);
-        w = Math.ceil(w / 16) * 16;
-        var lineH = art.compact ? 22 : 20;
-        var th = lines.length === 1 ? 44 : (art.compact ? 66 : 60);
-        // в видах со стеллажами/лотком внизу нижняя зона занята коробками,
-        // поэтому сообщение временно занимает полосу подсказки у самого края
-        var bottomZone = st.view === 'rack' || st.view === 'warehouse';
-        var toastY = bottomZone
-          ? (art.compact ? 708 - th : 712 - th)
-          : (art.compact ? 516 : 624);
-        art.paper(ctx, 640 - w / 2, toastY, w, th, {
-          bg: pbg, r: 20, step: 18, margin: false, torn: false, shadow: 8, seed: 6.2
-        });
-        art.strokeRR(ctx, 640 - w / 2, toastY, w, th, 20, border, 1.6);
-        art.fillRR(ctx, 640 - w / 2 + 10, toastY + 9, 4, th - 18, 2, border);
-        var firstY = lines.length === 1 ? toastY + 28 : toastY + (art.compact ? 25 : 23);
-        lines.forEach(function (ln, i) {
-          art.txt(ctx, ln, 640, firstY + i * lineH, toastSize, '#2f3a45', 700, 'center');
-        });
-        ctx.restore();
       }
 
       if (st.threat) drawThreatBanner(ctx);
