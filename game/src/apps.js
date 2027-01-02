@@ -2866,7 +2866,8 @@
       : hover ? (opts.hoverBg || '#ffe27a') : (opts.bg || 'rgba(255,212,121,0.92)');
     art.fillRR(ctx, b.x, b.y, b.w, b.h, 9, bg);
     if (opts.border) art.strokeRR(ctx, b.x, b.y, b.w, b.h, 9, opts.border, 1.4);
-    art.txt(ctx, label, b.x + b.w / 2, b.y + b.h / 2 + 4, opts.size || 11,
+    var lblFit = art.fitTxt(ctx, label, b.w - 12, opts.size || 11, 800, 8);
+    art.txt(ctx, lblFit.text, b.x + b.w / 2, b.y + b.h / 2 + 4, lblFit.size,
       opts.disabled ? 'rgba(255,240,200,0.35)' : (opts.fg || '#241d08'), 800, 'center');
   }
 
@@ -3184,7 +3185,8 @@
       var it = apps.premiumItem(ui.modal.id);
       if (it) {
         art.txt(ctx, it.kind === 'coins' ? 'ПОПОЛНИТЬ МОНЕТЫ' : 'ПОДТВЕРДИТЬ ПОКУПКУ', m.x + 24, m.y + 36, 15, '#ffd479', 800);
-        art.txt(ctx, it.name, m.x + 24, m.y + 72, 22, '#fff3e2', 800);
+        var modalName = art.fitTxt(ctx, it.name, m.w - 48, 22, 800, 12);
+        art.txt(ctx, modalName.text, m.x + 24, m.y + 72, modalName.size, '#fff3e2', 800);
         var saved = apps.premiumSaved(it);
         if (saved > 0 && it.oldRub) {
           strikePrice(ctx, it.oldRub + ' ₽', m.x + 24, m.y + 98, 12);

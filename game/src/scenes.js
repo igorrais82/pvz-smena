@@ -544,8 +544,10 @@
       var hov = U.hit(rect, PVZ.input.x, PVZ.input.y);
       art.fillRR(ctx, rect.x, rect.y, rect.w, rect.h, 10, hov ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.045)');
       art.strokeRR(ctx, rect.x, rect.y, rect.w, rect.h, 10, hov ? 'rgba(160,240,220,0.5)' : 'rgba(255,255,255,0.09)', 1.1);
-      art.txt(ctx, r.author, rect.x + 14, rect.y + 22, 13, '#fff3e2', 700);
-      var ax = rect.x + 14 + art.txtW(ctx, r.author, 13, 700) + 10;
+      var authorMax = rect.w - 14 - 104 - (r.fake ? 84 : 0);
+      var authorFit = art.fitTxt(ctx, r.author, Math.max(60, authorMax), 13, 700, 8);
+      art.txt(ctx, authorFit.text, rect.x + 14, rect.y + 22, authorFit.size, '#fff3e2', 700);
+      var ax = rect.x + 14 + art.txtW(ctx, authorFit.text, authorFit.size, 700) + 8;
       if (r.fake) {
         art.fillRR(ctx, ax, rect.y + 9, 70, 18, 9, 'rgba(228,87,46,0.25)');
         art.txt(ctx, 'накрутка?', ax + 35, rect.y + 22, 9, '#ff9d8a', 800, 'center');
@@ -576,7 +578,8 @@
     if (this.msg) {
       ctx.save();
       ctx.globalAlpha = U.clamp(this.msgT, 0, 1);
-      art.txt(ctx, this.msg, L.x + L.w / 2, L.y + L.h - 16, 11, '#ffd8a8', 700, 'center');
+      var listMsg = art.fitTxt(ctx, this.msg, L.w - 32, 11, 700, 8);
+      art.txt(ctx, listMsg.text, L.x + L.w / 2, L.y + L.h - 16, listMsg.size, '#ffd8a8', 700, 'center');
       ctx.restore();
     }
     ctx.restore();
@@ -590,8 +593,10 @@
     art.fillRR(ctx, back.x, back.y, back.w, back.h, 8, bh ? '#f2994a' : 'rgba(255,255,255,0.08)');
     art.txt(ctx, '← К списку', back.x + back.w / 2, back.y + 18, 10, bh ? '#2a1a10' : '#f7ead8', 700, 'center');
 
-    art.txt(ctx, r.author, L.x + 16, L.y + 60, 15, '#fff3e2', 700);
-    art.stars(ctx, L.x + 16 + art.txtW(ctx, r.author, 15, 700) + 12, L.y + 52, r.score, 11);
+    var repAuthorMax = L.w - 32 - 100 - (r.fake ? 110 : 0);
+    var repAuthorFit = art.fitTxt(ctx, r.author, Math.max(80, repAuthorMax), 15, 700, 9);
+    art.txt(ctx, repAuthorFit.text, L.x + 16, L.y + 60, repAuthorFit.size, '#fff3e2', 700);
+    art.stars(ctx, L.x + 16 + art.txtW(ctx, repAuthorFit.text, repAuthorFit.size, 700) + 12, L.y + 52, r.score, 11);
     if (r.fake) {
       art.fillRR(ctx, L.x + L.w - 110, L.y + 44, 94, 20, 10, 'rgba(228,87,46,0.25)');
       art.txt(ctx, 'накрутка?', L.x + L.w - 63, L.y + 58, 9, '#ff9d8a', 800, 'center');
@@ -602,7 +607,15 @@
 
     if (r.replied) {
       art.fillRR(ctx, L.x + 16, L.y + 150, L.w - 32, 50, 10, 'rgba(90,168,119,0.14)');
-      art.txt(ctx, 'Ответ уже дан: ' + (r.replyResult || 'вы ответили покупателю.'), L.x + 30, L.y + 180, 12, '#8fe0a8', 600);
+      var repText = 'Ответ уже дан: ' + (r.replyResult || 'вы ответили покупателю.');
+      var repLines = U.wrapLines(ctx, repText, L.w - 60, 11.5, 600);
+      if (repLines.length > 2) {
+        repLines = repLines.slice(0, 2);
+        repLines[1] = repLines[1].replace(/\s+\S*$/, '') + '…';
+      }
+      repLines.forEach(function (ln, li) {
+        art.txt(ctx, ln, L.x + 30, L.y + 172 + li * 17, 11.5, '#8fe0a8', 600);
+      });
       return;
     }
 
@@ -615,13 +628,16 @@
       var hov = U.hit(o.rect, PVZ.input.x, PVZ.input.y);
       art.fillRR(ctx, o.rect.x, o.rect.y, o.rect.w, o.rect.h, 9, hov ? 'rgba(242,153,74,0.9)' : 'rgba(255,255,255,0.05)');
       art.strokeRR(ctx, o.rect.x, o.rect.y, o.rect.w, o.rect.h, 9, hov ? '#ffdcb0' : 'rgba(255,255,255,0.1)', 1.1);
-      art.txt(ctx, (i + 1) + '. ' + op.label, o.rect.x + 14, o.rect.y + 20, 13, hov ? '#2a1a10' : (op.color || '#f7ead8'), 700);
-      art.txt(ctx, op.hint, o.rect.x + 14, o.rect.y + 35, 9, hov ? 'rgba(40,26,16,0.7)' : 'rgba(200,235,225,0.5)', 600);
+      var opLabel = art.fitTxt(ctx, (i + 1) + '. ' + op.label, o.rect.w - 28, 13, 700, 9);
+      art.txt(ctx, opLabel.text, o.rect.x + 14, o.rect.y + 20, opLabel.size, hov ? '#2a1a10' : (op.color || '#f7ead8'), 700);
+      var opHint = art.fitTxt(ctx, op.hint, o.rect.w - 28, 9, 600, 7);
+      art.txt(ctx, opHint.text, o.rect.x + 14, o.rect.y + 35, opHint.size, hov ? 'rgba(40,26,16,0.7)' : 'rgba(200,235,225,0.5)', 600);
     });
     if (this.msg) {
       ctx.save();
       ctx.globalAlpha = U.clamp(this.msgT, 0, 1);
-      art.txt(ctx, this.msg, L.x + L.w / 2, L.y + L.h - 16, 11, '#ffd8a8', 700, 'center');
+      var repMsg = art.fitTxt(ctx, this.msg, L.w - 32, 11, 700, 8);
+      art.txt(ctx, repMsg.text, L.x + L.w / 2, L.y + L.h - 16, repMsg.size, '#ffd8a8', 700, 'center');
       ctx.restore();
     }
   };
