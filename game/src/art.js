@@ -5727,30 +5727,118 @@
     // декор, купленный в магазине
     if (art.has('decor_rug')) {
       var rl = art.level('decor_rug');
-      var rugCol = rl >= 3 ? '#a8862e' : rl === 2 ? '#6f7f8c' : '#9a5f5a';
-      var rugW = rl >= 3 ? 300 : rl === 2 ? 260 : 220;
-      var rugH = rl >= 3 ? 64 : rl === 2 ? 56 : 48;
+      var rugW = rl >= 3 ? 290 : rl === 2 ? 250 : 210;
+      var rugH = rl >= 3 ? 70 : rl === 2 ? 62 : 54;
+      var rugBase = rl >= 3 ? '#6f2238' : rl === 2 ? '#8e2f43' : '#8c3a48';
+      var rugGold = rl >= 3 ? '#f2d27a' : rl === 2 ? '#e6c675' : '#d9b877';
+      var rugInset = 10;
+      var rugTopY = -rugH / 2, rugBotY = rugH / 2;
       // ковёр лежит справа, у лавки/дивана, и не закрывает проход, коробки и мусор
       ctx.save();
-      ctx.translate(905, 612);
+      ctx.translate(940, 610);
+      // мягкая тень под ковром
       ctx.beginPath();
-      ctx.moveTo(-rugW / 2, -rugH / 2);
-      ctx.lineTo(rugW / 2, -rugH / 2);
-      ctx.lineTo(rugW / 2 - 24, rugH / 2);
-      ctx.lineTo(-rugW / 2 + 24, rugH / 2);
-      ctx.closePath();
-      ctx.fillStyle = rugCol;
+      ctx.ellipse(0, 3, rugW / 2 + 8, rugH / 2 + 4, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(40,24,12,0.16)';
       ctx.fill();
-      ctx.strokeStyle = rl >= 2 ? 'rgba(255,245,215,0.6)' : 'rgba(255,220,180,0.35)';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,220,180,0.18)';
-      ctx.lineWidth = 2;
-      var stripeStep = rl >= 3 ? 32 : 44;
-      for (var rgi = -rugW / 2 + 30; rgi <= rugW / 2 - 30; rgi += stripeStep) {
+      var rugOutline = function (insetPx) {
+        var t = insetPx + rugInset;
         ctx.beginPath();
-        ctx.moveTo(rgi, -rugH / 2 + 8);
-        ctx.lineTo(rgi - 12, rugH / 2 - 8);
+        ctx.moveTo(-rugW / 2 + t, rugTopY + insetPx * 0.55);
+        ctx.lineTo(rugW / 2 - t, rugTopY + insetPx * 0.55);
+        ctx.lineTo(rugW / 2 - insetPx, rugBotY - insetPx * 0.55);
+        ctx.lineTo(-rugW / 2 + insetPx, rugBotY - insetPx * 0.55);
+        ctx.closePath();
+      };
+      // бахрома по коротким краям
+      ctx.strokeStyle = '#f2e3bd';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      var fringeN = rl >= 3 ? 7 : 6;
+      var flen = rl >= 3 ? 12 : 10;
+      for (var rfi = 0; rfi <= fringeN; rfi++) {
+        var rft = rfi / fringeN;
+        var fy = rugTopY + 4 + (rugH - 8) * rft;
+        var ft = (fy - rugTopY) / rugH;
+        var lx = -rugW / 2 + rugInset * (1 - ft);
+        var rx = rugW / 2 - rugInset * (1 - ft);
+        ctx.beginPath();
+        ctx.moveTo(lx, fy);
+        ctx.lineTo(lx - flen, fy + 2.5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(rx, fy);
+        ctx.lineTo(rx + flen, fy + 2.5);
+        ctx.stroke();
+      }
+      // основа ковра
+      rugOutline(0);
+      ctx.fillStyle = rugBase;
+      ctx.fill();
+      // двойная кайма
+      rugOutline(6);
+      ctx.strokeStyle = rugGold;
+      ctx.lineWidth = rl >= 3 ? 3 : 2.4;
+      ctx.stroke();
+      rugOutline(12);
+      ctx.strokeStyle = rl >= 3 ? '#d9a84a' : 'rgba(232,198,117,0.7)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // центральный ромб
+      var rdx = rugW * 0.15, rdy = rugH * 0.3;
+      ctx.beginPath();
+      ctx.moveTo(0, -rdy);
+      ctx.lineTo(rdx, 0);
+      ctx.lineTo(0, rdy);
+      ctx.lineTo(-rdx, 0);
+      ctx.closePath();
+      ctx.fillStyle = rugGold;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0, -rdy * 0.6);
+      ctx.lineTo(rdx * 0.6, 0);
+      ctx.lineTo(0, rdy * 0.6);
+      ctx.lineTo(-rdx * 0.6, 0);
+      ctx.closePath();
+      ctx.fillStyle = rugBase;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, rl >= 3 ? 4 : 3, 0, Math.PI * 2);
+      ctx.fillStyle = rugGold;
+      ctx.fill();
+      // уголки
+      ctx.fillStyle = rugGold;
+      var rcx = rugW * 0.34, rcy = rugH * 0.27;
+      var rugCorner = function (sx, sy) {
+        ctx.beginPath();
+        ctx.moveTo(sx * rcx, sy * (rcy + 4));
+        ctx.lineTo(sx * (rcx - 15), sy * (rcy + 4));
+        ctx.lineTo(sx * rcx, sy * (rcy - 4));
+        ctx.closePath();
+        ctx.fill();
+      };
+      rugCorner(-1, -1);
+      rugCorner(1, -1);
+      rugCorner(-1, 1);
+      rugCorner(1, 1);
+      if (rl >= 3) {
+        // третий уровень: золотые ромбики по бокам и кисти на углах
+        ctx.fillStyle = '#f2d27a';
+        for (var rsi = -1; rsi <= 1; rsi += 2) {
+          var rsx = rsi * rugW * 0.245;
+          ctx.beginPath();
+          ctx.moveTo(rsx, -9);
+          ctx.lineTo(rsx + 6, 0);
+          ctx.lineTo(rsx, 9);
+          ctx.lineTo(rsx - 6, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.strokeStyle = '#d9a84a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-rugW / 2 + 24, -rugH / 2 + 9);
+        ctx.lineTo(rugW / 2 - 24, -rugH / 2 + 9);
         ctx.stroke();
       }
       ctx.restore();
