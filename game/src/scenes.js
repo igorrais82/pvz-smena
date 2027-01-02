@@ -7483,7 +7483,7 @@
         if (susN > 0) h.push({ id: 'sus', rect: susRect(), label: 'Забытые посылки: ' + susN });
         if (st.phase === 'evening') {
           st.dust.forEach(function (d, i) {
-            if (!d.done) h.push({ id: 'dust' + i, rect: { x: d.x - d.r, y: d.y - d.r, w: d.r * 2, h: d.r * 2 }, label: 'Убрать мусор' });
+            if (!d.done) h.push({ id: 'dust' + i, rect: { x: d.x - 52, y: d.y - 48, w: 104, h: 74 }, label: 'Убрать мусор' });
           });
         }
       } else if (st.view === 'warehouse') {
@@ -8512,15 +8512,150 @@
       return h;
     }
 
-    /* --- дополнительные элементы --- */
+    /* --- мусор в зале: смятая коробка, пакет, бумажки, банка --- */
     function drawDust(ctx, d) {
-      ctx.save();
-      ctx.globalAlpha = 0.55;
-      for (var i = 0; i < 5; i++) {
+      var x = d.x, y = d.y, r = d.r || 30;
+      var t = st.t || 0;
+      var bob = Math.sin(t * 2.2 + x * 0.02) * 1.2;
+      function paperBall(bx, by, br) {
         ctx.beginPath();
-        ctx.arc(d.x + Math.cos(i * 2.2) * 12, d.y + Math.sin(i * 2.9) * 10, d.r * 0.45, 0, Math.PI * 2);
-        ctx.fillStyle = i % 2 ? '#7a6a52' : '#8d7a5e';
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff6e2';
         ctx.fill();
+        ctx.strokeStyle = 'rgba(120,95,65,0.65)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(bx - br * 0.5, by - br * 0.2);
+        ctx.lineTo(bx, by + br * 0.2);
+        ctx.lineTo(bx + br * 0.5, by - br * 0.3);
+        ctx.stroke();
+      }
+      ctx.save();
+      ctx.translate(x, y + bob);
+      // тень на полу
+      ctx.fillStyle = 'rgba(30,20,12,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 14, r * 1.55, r * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // мягкий пульсирующий контур, чтобы мусор было легко заметить
+      var pulse = 0.24 + 0.14 * Math.sin(t * 3 + x * 0.03);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,214,121,' + pulse.toFixed(2) + ')';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      ctx.ellipse(0, 14, r * 1.72, r * 0.6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      if (x <= 640) {
+        // смятая коробка слева
+        ctx.save();
+        ctx.rotate(-0.06);
+        ctx.fillStyle = '#c99f63';
+        ctx.strokeStyle = '#7a5630';
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-46, 8); ctx.lineTo(-38, -22); ctx.lineTo(-12, -30); ctx.lineTo(8, -10);
+        ctx.lineTo(2, 14); ctx.lineTo(-32, 16); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#dcb980';
+        ctx.beginPath();
+        ctx.moveTo(-24, -28); ctx.lineTo(-8, -42); ctx.lineTo(12, -26); ctx.lineTo(2, -12); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.save();
+        ctx.rotate(0.25);
+        ctx.fillStyle = 'rgba(245,228,190,0.9)';
+        ctx.fillRect(-18, -14, 9, 28);
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(90,60,30,0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(-30, 2); ctx.lineTo(-18, -8); ctx.lineTo(-10, 4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(0, 6); ctx.stroke();
+        ctx.restore();
+        // небольшой пакет справа
+        ctx.save();
+        ctx.translate(30, -6);
+        ctx.rotate(0.1);
+        ctx.fillStyle = 'rgba(226,239,245,0.92)';
+        ctx.strokeStyle = 'rgba(120,150,165,0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-14, 6); ctx.bezierCurveTo(-22, -8, -8, -18, 0, -8);
+        ctx.bezierCurveTo(8, -18, 22, -8, 14, 6); ctx.bezierCurveTo(8, 20, -8, 20, -14, 6); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(-12, -20); ctx.lineTo(-2, -13); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(6, -8); ctx.lineTo(12, -20); ctx.lineTo(2, -13); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-8, 2); ctx.quadraticCurveTo(0, 8, 8, 2); ctx.stroke();
+        ctx.restore();
+        // бумажные комки
+        paperBall(-4, 10, 7);
+        paperBall(12, 12, 5.5);
+        paperBall(48, 10, 6);
+      } else {
+        // большой завязанный пакет
+        ctx.save();
+        ctx.translate(-6, -4);
+        ctx.rotate(-0.05);
+        ctx.fillStyle = 'rgba(226,240,246,0.95)';
+        ctx.strokeStyle = 'rgba(110,145,160,0.9)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-24, 10); ctx.bezierCurveTo(-34, -10, -18, -28, -4, -14);
+        ctx.bezierCurveTo(4, -30, 30, -20, 24, 4); ctx.bezierCurveTo(20, 22, -18, 24, -24, 10); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-6, -14); ctx.lineTo(-14, -32); ctx.lineTo(-1, -20); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(2, -16); ctx.lineTo(12, -32); ctx.lineTo(12, -18); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(90,140,180,0.45)';
+        ctx.fillRect(-16, 2, 22, 8);
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(-14, -2); ctx.quadraticCurveTo(-4, 6, 6, -2); ctx.stroke();
+        ctx.restore();
+        // смятая банка
+        ctx.save();
+        ctx.translate(32, 6);
+        ctx.rotate(0.35);
+        art.fillRR(ctx, -8, -16, 16, 28, 5, '#d05a44');
+        ctx.strokeStyle = '#7a2c22';
+        ctx.lineWidth = 1.8;
+        art.strokeRR(ctx, -8, -16, 16, 28, 5, '#7a2c22', 1.8);
+        ctx.fillStyle = '#d9dee2';
+        ctx.beginPath(); ctx.ellipse(0, -16, 8, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fillRect(-4, -10, 3, 16);
+        ctx.restore();
+        // кусок картона слева
+        ctx.save();
+        ctx.rotate(0.08);
+        ctx.fillStyle = '#c99f63';
+        ctx.strokeStyle = '#7a5630';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-48, 8); ctx.lineTo(-40, -10); ctx.lineTo(-22, -16); ctx.lineTo(-16, 8); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(245,228,190,0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-38, -2); ctx.lineTo(-26, 0); ctx.stroke();
+        ctx.restore();
+        // стаканчик и бумажные комки
+        ctx.save();
+        ctx.translate(18, 12);
+        ctx.rotate(-0.15);
+        ctx.fillStyle = '#f7efe0';
+        ctx.strokeStyle = 'rgba(120,95,65,0.6)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-7, -10); ctx.lineTo(7, -10); ctx.lineTo(5, 8); ctx.lineTo(-5, 8); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#8a6a45';
+        ctx.fillRect(-8, -11, 16, 3);
+        ctx.restore();
+        paperBall(-10, 12, 6.5);
+        paperBall(48, 10, 5.5);
       }
       ctx.restore();
     }
