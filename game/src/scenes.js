@@ -8292,6 +8292,8 @@
       // коробка на столе и касса: мягко подсвечиваем, когда с ними нужно действие
       var parcelPrompt = parcelPromptText();
       if (parcelPrompt) drawParcelPrompt(ctx, parcelPrompt);
+      var scannerPrompt = scannerPromptText();
+      if (scannerPrompt) drawActionPrompt(ctx, art.LAYOUT.counter.scanner, scannerPrompt);
       var cashPrompt = cashPromptText();
       if (cashPrompt) drawCashPrompt(ctx, cashPrompt);
 
@@ -8521,8 +8523,14 @@
     function parcelPromptText() {
       if (st.view !== 'counter' || !st.held || !st.held.onTable || st.held.unpacked) return '';
       if (st.dlg || st.qte || st.terminal || st.phone || st.laptop || st.unpack || st.moment || st.threat || st.arrest) return '';
-      if (!st.held.scanned) return st.scannerHeld ? 'Сканировать ' + st.held.code : 'Возьмите сканер';
+      if (!st.held.scanned) return st.scannerHeld ? 'Сканировать ' + st.held.code : 'Нужен сканер';
       return 'Вскрыть коробку';
+    }
+
+    function scannerPromptText() {
+      if (st.view !== 'counter' || st.scannerHeld || !st.held || !st.held.onTable || st.held.scanned || st.held.unpacked) return '';
+      if (st.dlg || st.qte || st.terminal || st.phone || st.laptop || st.unpack || st.moment || st.threat || st.arrest) return '';
+      return 'Возьмите сканер';
     }
 
     function cashPromptText() {

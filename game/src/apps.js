@@ -1556,8 +1556,13 @@
     ctx.clip();
     R.rows.forEach(function (r) {
       var c = r.contact, on = r.id === withId;
-      toneCard(ctx, r, on ? 'rgba(91,127,208,0.22)' : 'rgba(255,255,255,0.03)', on ? 'rgba(120,170,240,0.6)' : 'rgba(255,255,255,0.07)');
+      var pending = !!(PVZ.talks && PVZ.talks.pendingNode && PVZ.talks.pendingNode(r.id, d));
+      var hover = !PVZ.input.touch && PVZ.input.y >= R.list.y && PVZ.input.y <= R.list.y + R.list.h && U.hit(r, PVZ.input.x, PVZ.input.y);
+      toneCard(ctx, r,
+        on ? 'rgba(91,127,208,0.24)' : hover ? 'rgba(255,255,255,0.085)' : 'rgba(255,255,255,0.03)',
+        on ? 'rgba(120,170,240,0.7)' : pending ? 'rgba(255,138,106,0.34)' : hover ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.07)');
       var rh = r.h;
+      if (on) art.fillRR(ctx, r.x + 2, r.y + 8, 3, rh - 16, 1.5, '#7fb4ff');
       var av = Math.max(12, Math.min(31, rh - 4));
       art.fillRR(ctx, r.x + 6, r.y + (rh - av) / 2, av, av, av / 2, c.color);
       art.txt(ctx, c.initial || c.name[0], r.x + 6 + av / 2, r.y + rh / 2 + Math.max(3, av * 0.28), Math.max(7, av * 0.42), '#fff', 900, 'center');
@@ -1568,12 +1573,38 @@
       art.txt(ctx, fitName.text, nameX, nameY, fitName.size, '#eafff8', 700);
       var fitNote = art.fitTxt(ctx, c.note, r.w - (av + 24), 8.5, 600, 7);
       art.txt(ctx, fitNote.text, nameX, r.y + rh * 0.76, fitNote.size, 'rgba(200,235,225,0.45)', 600);
-      if (PVZ.talks && PVZ.talks.pendingNode && PVZ.talks.pendingNode(r.id, d)) {
-        art.fillRR(ctx, r.x + r.w - 18, r.y + rh / 2 - 4, 8, 8, 4, '#ff8a6a');
+      if (pending) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,138,106,0.9)';
+        ctx.shadowBlur = 9;
+        ctx.beginPath();
+        ctx.arc(r.x + r.w - 15, r.y + rh / 2, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff8a6a';
+        ctx.fill();
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(r.x + r.w - 16.5, r.y + rh / 2 - 1.5, 1.4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.fill();
       }
     });
     ctx.restore();
     if (R.maxScroll > 0) {
+      // мягкие затухания у краёв списка, чтобы обрезанные строки не выглядели обрубленными
+      if (R.scroll > 2) {
+        var fgTop = ctx.createLinearGradient(0, R.list.y, 0, R.list.y + 24);
+        fgTop.addColorStop(0, 'rgba(16,24,30,0.96)');
+        fgTop.addColorStop(1, 'rgba(16,24,30,0)');
+        ctx.fillStyle = fgTop;
+        ctx.fillRect(R.list.x, R.list.y, R.list.w - 10, 24);
+      }
+      if (R.scroll < R.maxScroll - 2) {
+        var fgBot = ctx.createLinearGradient(0, R.list.y + R.list.h - 24, 0, R.list.y + R.list.h);
+        fgBot.addColorStop(0, 'rgba(16,24,30,0)');
+        fgBot.addColorStop(1, 'rgba(16,24,30,0.96)');
+        ctx.fillStyle = fgBot;
+        ctx.fillRect(R.list.x, R.list.y + R.list.h - 24, R.list.w - 10, 24);
+      }
       var trackX = R.left.x + R.left.w - 7;
       var trackY = R.list.y + 2;
       var trackH = R.list.h - 4;
