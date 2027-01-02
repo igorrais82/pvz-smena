@@ -2034,6 +2034,81 @@ PVZ.input.down = false;
     [castA.headShape, castB.headShape, castA.build, castB.build].join(','));
 }
 
+  // --- компактный режим: подписи и суммы не должны наезжать друг на друга
+  (function () {
+    const prevTxt = PVZ.art.txt;
+    const prevCompact = PVZ.art.compact;
+    const prevScale = PVZ.art.textScale;
+    const cap = [];
+    function textBoxes(draw) {
+      cap.length = 0;
+      PVZ.art.txt = function (ctx, s, x, y, size, color, weight, align, baseline) {
+        const fs = (size || 11) * PVZ.art.textScale;
+        const w = Math.max(1, String(s).length * fs * 0.55);
+        const al = align || 'left';
+        const x0 = al === 'center' ? x - w / 2 : al === 'right' ? x - w : x;
+        let y0 = y - fs * 0.74, y1 = y + fs * 0.14;
+        if (baseline === 'middle') { y0 = y - fs * 0.5; y1 = y + fs * 0.5; }
+        cap.push({ s: String(s), x0, x1: x0 + w, y0, y1 });
+        return prevTxt.apply(PVZ.art, arguments);
+      };
+      try { draw(); } finally { PVZ.art.txt = prevTxt; }
+      return cap.slice();
+    }
+    function separated(boxes, matchA, matchB) {
+      const A = boxes.filter(matchA), B = boxes.filter(matchB);
+      return A.length > 0 && B.length > 0 && A.every((a) => B.every((b) => a.y1 <= b.y0 + 0.01 || b.y1 <= a.y0 + 0.01));
+    }
+    try {
+      PVZ.art.setCompact(true);
+      PVZ.art.setTextScale(1.38);
+      PVZ.state.newGame();
+      PVZ.state.data.tutorialSeen = true;
+      PVZ.apps.installAppPack();
+      PVZ.state.data.money = 32450;
+      PVZ.state.premiumCoins(320);
+      const scene = PVZ.scenes.shift({ day: 4, phase: 'day' });
+      PVZ.game.trans = null;
+      PVZ.game.setScene(scene);
+      const d = scene.debug.st;
+      function resetUi() {
+        d.dlg = null; d.qte = null; d.phone = null; d.terminal = null; d.threat = null;
+        d.laptop = null; d.special = { done: true };
+      }
+      resetUi();
+      scene.debug.openApp('premium');
+      d.laptop.premium.tab = 'donate';
+      const premBoxes = textBoxes(() => scene.draw(ctxStub));
+      check('Premium: число монет не наезжает на подпись «МОНЕТЫ»',
+        separated(premBoxes, (z) => z.s === 'МОНЕТЫ', (z) => z.s === '320'));
+      resetUi();
+      scene.debug.openApp('appstore');
+      const storeBoxes = textBoxes(() => scene.draw(ctxStub));
+      check('App Store: баланс не наезжает на подпись «Баланс»',
+        separated(storeBoxes, (z) => z.s === 'Баланс', (z) => /^32\s?450\s₽$/.test(z.s) || z.s.indexOf('32') === 0 && z.s.indexOf('₽') > 0));
+      resetUi();
+      scene.debug.openApp('phone');
+      const ph = d.laptop.phone;
+      ph.screen = 'call';
+      ph.calling = false;
+      ph.callT = 0;
+      ph.cur = { name: 'Мама', num: '+7 900 000-00-00', id: 'mom' };
+      ph.result = { text: 'Мама: <Ты где? Позвони, как освободишься. Целую>. Мама всегда рядом.', tone: 'good' };
+      const phoneBoxes = textBoxes(() => scene.draw(ctxStub));
+      check('Телефон: кнопка «Сбросить» не наезжает на подсказку Esc',
+        separated(phoneBoxes, (z) => z.s === 'Сбросить', (z) => z.s.indexOf('Esc — назад / закрыть телефон') === 0));
+      PVZ.state.data.money = 99999;
+      const shop = new PVZ.scenes.ShopUI({ title: 'МАГАЗИН ПВЗ' });
+      const shopBoxes = textBoxes(() => shop.draw(ctxStub, 0));
+      check('Магазин: сумма кошелька не наезжает на подпись «В кошельке»',
+        separated(shopBoxes, (z) => z.s === 'В кошельке', (z) => /^99\s?999\s₽$/.test(z.s) || z.s.indexOf('99') === 0 && z.s.indexOf('₽') > 0));
+    } finally {
+      PVZ.art.txt = prevTxt;
+      PVZ.art.setCompact(prevCompact);
+      PVZ.art.setTextScale(prevScale);
+    }
+  })();
+
 if (errors.length) {
   console.log('FAILED (' + errors.length + '):');
   errors.slice(0, 14).forEach((e) => console.log(' - ' + e));

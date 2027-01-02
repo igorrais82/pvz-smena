@@ -635,8 +635,8 @@
 
     art.txt(ctx, 'APP MARKET', p.x + 26, p.y + 34, 22, '#9ff0d8', 800);
     art.txt(ctx, 'магазин приложений · ноутбук ПВЗ', p.x + 26 + art.txtW(ctx, 'APP MARKET', 22, 800) + 14, p.y + 35, 12, 'rgba(200,245,230,0.55)', 600);
-    art.txt(ctx, 'Баланс', p.x + p.w - 74, p.y + 20, 10, 'rgba(210,245,235,0.5)', 800, 'right');
-    art.txt(ctx, U.fmtMoney(money), p.x + p.w - 74, p.y + 42, 18, '#ffd479', 800, 'right');
+    art.txt(ctx, 'Баланс', p.x + p.w - 74, p.y + 17, art.compact ? 9 : 10, 'rgba(210,245,235,0.5)', 800, 'right');
+    art.txt(ctx, U.fmtMoney(money), p.x + p.w - 74, p.y + 44, art.compact ? 16 : 18, '#ffd479', 800, 'right');
 
     var hovX = U.hit(STORE_CLOSE, PVZ.input.x, PVZ.input.y);
     art.fillRR(ctx, STORE_CLOSE.x, STORE_CLOSE.y, STORE_CLOSE.w, STORE_CLOSE.h, 8, hovX ? '#e4572e' : 'rgba(255,255,255,0.1)');
@@ -1398,7 +1398,6 @@
       art.fillRR(ctx, r.x + 10, r.y + 7, 8, 8, 4, i === 0 ? '#e4572e' : 'rgba(120,240,190,0.6)');
       art.txt(ctx, names[i], r.x + 24, r.y + 17, 10, '#eafff8', 800);
       art.txt(ctx, 'CAM ' + (i + 1) + ' · LIVE', r.x + r.w - 10, r.y + 17, 9.5, 'rgba(180,240,210,0.55)', 700, 'right');
-      if (i === cam) art.txt(ctx, '●', r.x + r.w - 52, r.y + 17, 9, '#ff6a4a', 700);
     }
     art.txt(ctx, 'Тап по камере — крупный план · ' + U.fmtTime(st.clock || 0) + ' · запись идёт', b.x, b.y + b.h - 10, 9.5, 'rgba(200,235,225,0.45)', 600);
     art.txt(ctx, 'Esc — на рабочий стол · ✕ — закрыть ноутбук', win.x + win.w / 2, win.y + win.h - 12, 10, 'rgba(200,235,225,0.4)', 600, 'center');
@@ -1808,8 +1807,8 @@
       var furName = { ginger: 'рыжий', gray: 'серый', black: 'чёрный', white: 'белый', siam: 'сиамский', tuxedo: 'смокинг', calico: 'трёхцветный', blue: 'голубой' }[cat.fur] || 'домашний';
       art.txt(ctx, furName + ' · ' + (cat.kind || 'кот'), right.x + 6, right.y + 68, 10.5, 'rgba(200,235,225,0.5)', 600);
       toneCard(ctx, { x: right.x, y: right.y + 84, w: right.w, h: 76 }, 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.08)');
-      art.txt(ctx, 'ПОГЛАЖИВАНИЙ', right.x + 12, right.y + 104, 9.5, 'rgba(200,235,225,0.45)', 800);
-      art.txt(ctx, String(d.eggPets || 0), right.x + 12, right.y + 134, 26, '#ffd479', 800);
+      art.txt(ctx, 'ПОГЛАЖИВАНИЙ', right.x + 12, right.y + 102, 9.5, 'rgba(200,235,225,0.45)', 800);
+      art.txt(ctx, String(d.eggPets || 0), right.x + 12, right.y + 138, art.compact ? 22 : 26, '#ffd479', 800);
       art.txt(ctx, 'настроение: ' + ((d.eggPets || 0) > 10 ? 'отличное' : 'спокойное'), right.x + 96, right.y + 126, 10, 'rgba(200,235,225,0.55)', 600);
       var pet = { x: right.x, y: right.y + 174, w: right.w, h: 42 };
       var hov = U.hit(pet, PVZ.input.x, PVZ.input.y);
@@ -1885,7 +1884,7 @@
     if (hasBanana) {
       var delHov = U.hit(R.del, PVZ.input.x, PVZ.input.y);
       art.button(ctx, R.del, 'Удалить Banana store', { hover: delHov, size: 13, bg: 'rgba(180,60,40,0.9)', hoverBg: '#e4572e', fg: '#fff1e6' });
-      art.txt(ctx, 'Удаление закроет доступ к чёрному рынку навсегда.', R.del.x - 10, R.del.y + 52, 9, 'rgba(255,190,165,0.6)', 600, 'right');
+      art.txt(ctx, 'Удаление закроет доступ к чёрному рынку навсегда.', R.del.x - 10, R.del.y - 8, 9, 'rgba(255,190,165,0.6)', 600, 'right');
     }
     if (d.banana && d.banana.removedDay) art.txt(ctx, 'Banana store удалён в день ' + d.banana.removedDay + '.', b.x + 286, b.y + 156, 10, 'rgba(160,230,200,0.55)', 600);
     art.txt(ctx, 'Esc — на рабочий стол · ✕ — закрыть ноутбук', win.x + win.w / 2, win.y + win.h - 12, 10, 'rgba(200,235,225,0.4)', 600, 'center');
@@ -3009,9 +3008,10 @@
     // ---- верхняя панель: баланс, реклама, пополнение ----
     art.fillRR(ctx, R.top.x, R.top.y, R.top.w, R.top.h, 12, 'rgba(201,162,39,0.14)');
     art.strokeRR(ctx, R.top.x, R.top.y, R.top.w, R.top.h, 12, 'rgba(255,212,121,0.35)', 1.4);
-    art.txt(ctx, 'МОНЕТЫ', b.x + 14, b.y + 15, 9.5, 'rgba(255,235,180,0.6)', 800);
-    art.txt(ctx, String(p.coins), b.x + 14, b.y + 33, 20, gold, 900);
-    art.txt(ctx, '🪙', b.x + 14 + art.txtW(ctx, String(p.coins), 20, 900) + 8, b.y + 32, 13, gold, 700);
+    art.txt(ctx, 'МОНЕТЫ', b.x + 14, b.y + 13, art.compact ? 8.5 : 9.5, 'rgba(255,235,180,0.6)', 800);
+    var coinNumSize = art.compact ? 15.5 : 20;
+    art.txt(ctx, String(p.coins), b.x + 14, b.y + 34, coinNumSize, gold, 900);
+    art.txt(ctx, '🪙', b.x + 14 + art.txtW(ctx, String(p.coins), coinNumSize, 900) + 6, b.y + 33, art.compact ? 12 : 13, gold, 700);
 
     var adWait = apps.premiumAdCooldown();
     var adHov = U.hit(R.adBtn, PVZ.input.x, PVZ.input.y);

@@ -219,8 +219,8 @@
 
     art.txt(ctx, this.title, p.x + 26, p.y + 40 * (compact ? 1.15 : 1), 22 * ts, '#ffd8a8', 800);
     art.txt(ctx, this.subtitle, p.x + 26, p.y + 58 * (compact ? 1.3 : 1), 12 * ts, 'rgba(255,240,220,0.62)', 600);
-    art.txt(ctx, 'В кошельке', p.x + p.w - 70, p.y + 26, 10 * ts, 'rgba(255,236,214,0.62)', 800, 'right');
-    art.txt(ctx, U.fmtMoney(money), p.x + p.w - 70, p.y + 52 * (compact ? 1.1 : 1), 22 * ts, '#ffd479', 800, 'right');
+    art.txt(ctx, 'В кошельке', p.x + p.w - 70, p.y + (compact ? 18 : 26), (compact ? 9.5 : 10) * ts, 'rgba(255,236,214,0.62)', 800, 'right');
+    art.txt(ctx, U.fmtMoney(money), p.x + p.w - 70, p.y + (compact ? 56 : 52), (compact ? 19 : 22) * ts, '#ffd479', 800, 'right');
 
     if (this.showClose) {
       var sc = shopClose();
@@ -516,10 +516,12 @@
     if (st.fake) {
       art.txt(ctx, 'подозрительных: ' + st.fake, S.x + 16, S.y + 300, 10, '#ff9d8a', 700);
     }
-    wrap(ctx, 'Хороший ответ поднимает рейтинг ПВЗ, грубый — роняет.', S.x + 16, S.y + 326, S.w - 32, 11, 'rgba(200,235,225,0.5)', 600, 15);
+    var tipSize = art.compact ? 9.5 : 11;
+    var tipLh = art.compact ? 13 : 15;
+    wrap(ctx, 'Хороший ответ поднимает рейтинг ПВЗ, грубый — роняет.', S.x + 16, S.y + 320, S.w - 32, tipSize, 'rgba(200,235,225,0.5)', 600, tipLh);
     // текущий рейтинг
-    art.txt(ctx, 'РЕЙТИНГ ПВЗ', S.x + 16, S.y + S.h - 20, 9, 'rgba(200,235,225,0.4)', 800);
-    art.txt(ctx, (PVZ.state.data.rating || 0).toFixed(2), S.x + S.w - 16, S.y + S.h - 20, 14, '#ffd479', 800, 'right');
+    art.txt(ctx, 'РЕЙТИНГ ПВЗ', S.x + 16, S.y + S.h - 12, 9, 'rgba(200,235,225,0.4)', 800);
+    art.txt(ctx, (PVZ.state.data.rating || 0).toFixed(2), S.x + S.w - 16, S.y + S.h - 12, 14, '#ffd479', 800, 'right');
 
     // правая часть
     art.fillRR(ctx, L.x, L.y, L.w, L.h, 14, 'rgba(255,255,255,0.035)');
@@ -853,24 +855,24 @@
       var num = c ? c.num : this.num;
       var em = c && c.id === 'police' ? '102' : c && c.id === 'ambulance' ? '103' : c && c.id === 'fire' ? '101' : '☎';
       ctx.beginPath();
-      ctx.arc(640, y0 + 92, 52, 0, Math.PI * 2);
+      ctx.arc(640, y0 + 78, 48, 0, Math.PI * 2);
       ctx.fillStyle = this.calling ? 'rgba(242,153,74,0.22)' : 'rgba(90,168,119,0.18)';
       ctx.fill();
-      art.txt(ctx, em, 640, y0 + 104, em.length > 1 ? 28 : 40, '#fff', 800, 'center');
-      art.txt(ctx, name, 640, y0 + 182, 24, '#fff3e2', 800, 'center');
-      art.txt(ctx, num, 640, y0 + 206, 14, 'rgba(200,235,225,0.55)', 600, 'center');
-      art.txt(ctx, this.calling ? 'ВЫЗОВ…' : 'ВЫЗОВ ЗАВЕРШЁН', 640, y0 + 244, 13, this.calling ? '#ffd479' : 'rgba(200,235,225,0.55)', 800, 'center');
+      art.txt(ctx, em, 640, y0 + 90, em.length > 1 ? 26 : 36, '#fff', 800, 'center');
+      art.txt(ctx, name, 640, y0 + 164, 24, '#fff3e2', 800, 'center');
+      art.txt(ctx, num, 640, y0 + 188, 14, 'rgba(200,235,225,0.55)', 600, 'center');
+      art.txt(ctx, this.calling ? 'ВЫЗОВ…' : 'ВЫЗОВ ЗАВЕРШЁН', 640, y0 + 224, 13, this.calling ? '#ffd479' : 'rgba(200,235,225,0.55)', 800, 'center');
       var sec = Math.floor(this.callT);
-      art.txt(ctx, '00:' + (sec < 10 ? '0' : '') + sec, 640, y0 + 276, 20, this.calling ? '#9fd6c6' : 'rgba(200,235,225,0.4)', 700, 'center');
+      art.txt(ctx, '00:' + (sec < 10 ? '0' : '') + sec, 640, y0 + 252, 20, this.calling ? '#9fd6c6' : 'rgba(200,235,225,0.4)', 700, 'center');
       if (this.result && this.result.text) {
-        wrap(ctx, this.result.text, 440, y0 + 306, 400, 14,
+        wrap(ctx, this.result.text, 440, y0 + 280, 400, 14,
           this.result.tone === 'bad' ? '#ff9d7a' : this.result.tone === 'good' ? '#9fe0c0' : 'rgba(230,240,235,0.7)', 600, 20, 'center');
       }
-      var hang = { x: 540, y: y0 + 356, w: 200, h: 46 };
+      var hang = { x: 540, y: y0 + 330, w: 200, h: 42 };
       this.buttons.push({ id: 'hangup', rect: hang });
       var hh = U.hit(hang, PVZ.input.x, PVZ.input.y);
       art.fillRR(ctx, hang.x, hang.y, hang.w, hang.h, 12, hh ? '#e4572e' : 'rgba(228,87,46,0.75)');
-      art.txt(ctx, 'Сбросить', hang.x + hang.w / 2, hang.y + 29, 15, '#fff', 700, 'center');
+      art.txt(ctx, 'Сбросить', hang.x + hang.w / 2, hang.y + 27, 15, '#fff', 700, 'center');
     }
     art.txt(ctx, 'Esc — назад / закрыть телефон', 640, 582, 11, 'rgba(200,235,225,0.35)', 600, 'center');
   };
