@@ -2099,15 +2099,20 @@
     ctx.fillRect(-w / 2 + 3, -h / 2 + 3, w * 0.12, h - 6);
     // этикетка
     if (opts.code) {
-      var lw2 = Math.min(w * 0.72, 86), lh2 = Math.min(h * 0.4, 30);
+      var ts = art.textScale || 1;
+      var lw2 = Math.min(w * 0.72, 86);
+      var lh2 = Math.min(Math.max(h * 0.6, 22), 34);
+      if (lh2 > h - 6) lh2 = Math.max(14, h - 6);
       var lx = -w / 2 + 5, ly = h / 2 - lh2 - 4;
       fillRR(ctx, lx, ly, lw2, lh2, 3, '#fffdf6');
       ctx.fillStyle = '#2a2a2a';
+      var barH = Math.max(4, Math.min(lh2 * 0.32, 9));
       for (var i = 0; i < Math.floor(lw2 / 3) - 2; i++) {
         var bw = (i % 3 === 0 ? 2 : 1);
-        ctx.fillRect(lx + 4 + i * 3, ly + 3, bw, lh2 * 0.42);
+        ctx.fillRect(lx + 4 + i * 3, ly + 3, bw, barH);
       }
-      txt(ctx, opts.code, lx + 4, ly + lh2 - 4, Math.min(13, lh2 * 0.46), '#2a2a2a', 700);
+      var codeFs = Math.min(13, Math.max(7, (lh2 - barH - 5) / 0.74));
+      txt(ctx, opts.code, lx + 4, ly + lh2 - 3, codeFs / ts, '#2a2a2a', 700);
     }
     ctx.restore();
   }
