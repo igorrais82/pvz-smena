@@ -5728,13 +5728,16 @@
     if (art.has('decor_rug')) {
       var rl = art.level('decor_rug');
       var rugCol = rl >= 3 ? '#a8862e' : rl === 2 ? '#6f7f8c' : '#9a5f5a';
+      var rugW = rl >= 3 ? 300 : rl === 2 ? 260 : 220;
+      var rugH = rl >= 3 ? 64 : rl === 2 ? 56 : 48;
+      // ковёр лежит справа, у лавки/дивана, и не закрывает проход, коробки и мусор
       ctx.save();
-      ctx.translate(670, 600);
+      ctx.translate(905, 612);
       ctx.beginPath();
-      ctx.moveTo(-220, -30);
-      ctx.lineTo(220, -30);
-      ctx.lineTo(196, 46);
-      ctx.lineTo(-196, 46);
+      ctx.moveTo(-rugW / 2, -rugH / 2);
+      ctx.lineTo(rugW / 2, -rugH / 2);
+      ctx.lineTo(rugW / 2 - 24, rugH / 2);
+      ctx.lineTo(-rugW / 2 + 24, rugH / 2);
       ctx.closePath();
       ctx.fillStyle = rugCol;
       ctx.fill();
@@ -5743,10 +5746,11 @@
       ctx.stroke();
       ctx.strokeStyle = 'rgba(255,220,180,0.18)';
       ctx.lineWidth = 2;
-      for (var rgi = -180; rgi <= 180; rgi += rl >= 3 ? 40 : 60) {
+      var stripeStep = rl >= 3 ? 32 : 44;
+      for (var rgi = -rugW / 2 + 30; rgi <= rugW / 2 - 30; rgi += stripeStep) {
         ctx.beginPath();
-        ctx.moveTo(rgi, -22);
-        ctx.lineTo(rgi - 14, 38);
+        ctx.moveTo(rgi, -rugH / 2 + 8);
+        ctx.lineTo(rgi - 12, rugH / 2 - 8);
         ctx.stroke();
       }
       ctx.restore();
