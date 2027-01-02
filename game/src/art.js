@@ -3514,7 +3514,8 @@
       ctx.restore();
       var ngFit = fitTxt(ctx, brandName, 430, 45, 900, 20);
       var ngFs = ngFit.size * (art.textScale || 1);
-      var ngBase = sy + 50;
+      // опускаем буквы к доске: над «Й» должно остаться место под краткую
+      var ngBase = sy + 66;
       ctx.save();
       ctx.font = '900 ' + ngFs.toFixed(2) + 'px ' + FONT;
       ctx.textAlign = 'center';
@@ -3548,7 +3549,7 @@
       ctx.save();
       ctx.shadowColor = brandColor;
       ctx.shadowBlur = 6 * pulse;
-      txt(ctx, ngSub.text, 640, sy + 70, ngSub.size, '#6f4a33', 800, 'center');
+      txt(ctx, ngSub.text, 640, sy + 86, ngSub.size, '#6f4a33', 800, 'center');
       ctx.restore();
       ctx.save();
       ctx.strokeStyle = brandColor;
@@ -3556,12 +3557,12 @@
       ctx.shadowColor = brandColor;
       ctx.shadowBlur = 8 * pulse;
       ctx.beginPath();
-      ctx.moveTo(640 - ngSubW / 2 - 30, sy + 66);
-      ctx.lineTo(640 - ngSubW / 2 - 12, sy + 66);
+      ctx.moveTo(640 - ngSubW / 2 - 30, sy + 82);
+      ctx.lineTo(640 - ngSubW / 2 - 12, sy + 82);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(640 + ngSubW / 2 + 12, sy + 66);
-      ctx.lineTo(640 + ngSubW / 2 + 30, sy + 66);
+      ctx.moveTo(640 + ngSubW / 2 + 12, sy + 82);
+      ctx.lineTo(640 + ngSubW / 2 + 30, sy + 82);
       ctx.stroke();
       ctx.restore();
     }
