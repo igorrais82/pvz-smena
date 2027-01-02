@@ -7934,6 +7934,24 @@
         st.handoff.t += dt;
         if (st.handoff.t > 1.1) st.handoff = null;
       }
+      // всплывающие +₽ и +★ при изменении баланса/рейтинга
+      if (!st.fx) st.fx = [];
+      for (var fxi = st.fx.length - 1; fxi >= 0; fxi--) {
+        st.fx[fxi].t += dt;
+        if (st.fx[fxi].t >= st.fx[fxi].dur) st.fx.splice(fxi, 1);
+      }
+      if (st._fxMoney == null) st._fxMoney = PVZ.state.data.money;
+      if (st._fxRating == null) st._fxRating = PVZ.state.data.rating;
+      var curMoneyFx = PVZ.state.data.money;
+      var curRatingFx = PVZ.state.data.rating;
+      if (curMoneyFx > st._fxMoney + 0.5) {
+        addFloater('+' + U.fmtMoney(Math.round(curMoneyFx - st._fxMoney)), 640, 506, '#ffd479', 1.25);
+      }
+      if (curRatingFx > st._fxRating + 0.002) {
+        addFloater('+★ ' + (curRatingFx - st._fxRating).toFixed(2), 360, 126, '#ffe08a', 1.3);
+      }
+      st._fxMoney = curMoneyFx;
+      st._fxRating = curRatingFx;
       if (st.moment) st.moment.t = (st.moment.t || 0) + dt;
       if (st.smash) {
         st.smash.t += dt;
@@ -8296,6 +8314,12 @@
       if (scannerPrompt) drawActionPrompt(ctx, art.LAYOUT.counter.scanner, scannerPrompt);
       var cashPrompt = cashPromptText();
       if (cashPrompt) drawCashPrompt(ctx, cashPrompt);
+      var doorPrompt = doorPromptText();
+      if (doorPrompt) drawActionPrompt(ctx, art.LAYOUT.hall.door, doorPrompt, { below: true });
+      var returnsPrompt = returnsPromptText();
+      if (returnsPrompt) drawActionPrompt(ctx, art.LAYOUT.warehouse.returns, returnsPrompt);
+      var terminalPrompt = terminalPromptText();
+      if (terminalPrompt) drawActionPrompt(ctx, art.LAYOUT.counter.laptop, terminalPrompt);
 
       // HUD
       var cc = st.customer;
@@ -8340,6 +8364,7 @@
         dialog: !!st.dlg,
         hint: currentHint()
       });
+      drawFloaters(ctx);
       if (!st.dlg && PVZ.meta && PVZ.meta.drawTip) PVZ.meta.drawTip(ctx);
       if (!st.dlg && PVZ.meta && PVZ.meta.drawToasts) PVZ.meta.drawToasts(ctx);
 
@@ -8539,7 +8564,59 @@
       return 'Снять кассу';
     }
 
-    function drawActionPrompt(ctx, pp, text) {
+    function doorPromptText() {
+      if (st.view !== 'hall' || st.phase !== 'evening' || !st.doorOpen) return '';
+      if (st.dlg || st.qte || st.terminal || st.phone || st.laptop || st.unpack || st.moment || st.threat || st.arrest) return '';
+      var ob = objective('closeDoor');
+      if (ob && ob.done) return '';
+      return 'Закрыть дверь';
+    }
+
+    function returnsPromptText() {
+      if (st.view !== 'warehouse' || st.phase !== 'evening') return '';
+      if (st.dlg || st.qte || st.terminal || st.phone || st.laptop || st.unpack || st.moment || st.threat || st.arrest) return '';
+      var ob = objective('returns');
+      if (ob && ob.done) return '';
+      return 'Сдать возвраты';
+    }
+
+    function terminalPromptText() {
+      if (st.view !== 'counter' || st.phase !== 'evening' || !st.shiftOpen || !eveningReady()) return '';
+      if (st.dlg || st.qte || st.terminal || st.phone || st.laptop || st.unpack || st.moment || st.threat || st.arrest) return '';
+      var ob = objective('shift');
+      if (ob && ob.done) return '';
+      return 'Закрыть смену';
+    }
+
+    function addFloater(text, x, y, color, dur) {
+      if (!st.fx) st.fx = [];
+      var slot = st.fx.length % 3;
+      st.fx.push({
+        text: text, x: x + (slot - 1) * 20, y: y - slot * 9,
+        t: 0, dur: dur || 1.25, color: color || '#ffd479'
+      });
+    }
+
+    function drawFloaters(ctx) {
+      if (!st.fx || !st.fx.length) return;
+      st.fx.forEach(function (f) {
+        var k = Math.min(1, f.t / f.dur);
+        var e = 1 - Math.pow(1 - k, 2);
+        var y = f.y - 40 * e;
+        var a = k > 0.65 ? Math.max(0, (1 - k) / 0.35) : 1;
+        var size = 16 + 4 * e;
+        ctx.save();
+        ctx.globalAlpha = a;
+        art.txt(ctx, f.text, f.x + 1.5, y + 2, size, 'rgba(20,12,8,0.65)', 900, 'center');
+        ctx.shadowColor = 'rgba(255,200,100,0.85)';
+        ctx.shadowBlur = 9;
+        art.txt(ctx, f.text, f.x, y, size, f.color, 900, 'center');
+        ctx.restore();
+      });
+    }
+
+    function drawActionPrompt(ctx, pp, text, opts) {
+      opts = opts || {};
       var pulse = 0.55 + 0.45 * Math.sin(st.t * 4.2);
       // мягкое свечение вокруг коробки
       ctx.save();
@@ -8555,9 +8632,12 @@
       art.strokeRR(ctx, pp.x - 13, pp.y - 13, pp.w + 26, pp.h + 26, 16,
         'rgba(255,236,180,' + (0.45 + 0.35 * pulse).toFixed(2) + ')', 2);
       ctx.restore();
-      // стрелка-указатель над коробкой
+      // стрелка-указатель над коробкой или под ней
       var cx = pp.x + pp.w / 2;
-      var tipY = pp.y - 8 + Math.sin(st.t * 5) * 3;
+      var below = !!opts.below;
+      var tipY = below
+        ? pp.y + pp.h + 8 + Math.sin(st.t * 5) * 3
+        : pp.y - 8 + Math.sin(st.t * 5) * 3;
       ctx.save();
       ctx.shadowColor = 'rgba(255,200,100,0.9)';
       ctx.shadowBlur = 10;
@@ -8565,9 +8645,15 @@
       ctx.strokeStyle = 'rgba(90,50,20,0.75)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(cx - 12, tipY - 14);
-      ctx.lineTo(cx + 12, tipY - 14);
-      ctx.lineTo(cx, tipY);
+      if (below) {
+        ctx.moveTo(cx - 12, tipY + 14);
+        ctx.lineTo(cx + 12, tipY + 14);
+        ctx.lineTo(cx, tipY);
+      } else {
+        ctx.moveTo(cx - 12, tipY - 14);
+        ctx.lineTo(cx + 12, tipY - 14);
+        ctx.lineTo(cx, tipY);
+      }
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -8577,9 +8663,11 @@
       var tw = art.txtW(ctx, text, size, 800);
       var cw = Math.min(200, tw + 26);
       var bx = cx - cw / 2;
-      if (bx < 404) bx = 404;
-      if (bx + cw > 640) bx = 640 - cw;
-      var by = tipY - 14 - 32;
+      if (opts.minX != null && bx < opts.minX) bx = opts.minX;
+      if (opts.maxX != null && bx + cw > opts.maxX) bx = opts.maxX - cw;
+      if (bx < 12) bx = 12;
+      if (bx + cw > 1268) bx = 1268 - cw;
+      var by = below ? tipY + 14 + 8 : tipY - 14 - 32;
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.35)';
       ctx.shadowBlur = 10;
@@ -8592,7 +8680,7 @@
     }
 
     function drawParcelPrompt(ctx, text) {
-      drawActionPrompt(ctx, art.LAYOUT.counter.parcelOnTable, text);
+      drawActionPrompt(ctx, art.LAYOUT.counter.parcelOnTable, text, { minX: 404, maxX: 640 });
     }
 
     function drawCashPrompt(ctx, text) {

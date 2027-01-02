@@ -3225,6 +3225,58 @@
         ab.x + ab.w / 2, ab.y + ab.h - 14, 10, 'rgba(255,240,210,0.55)', 600, 'center');
       ctx.restore();
     }
+
+    // ---- перелёт монет при пополнении баланса ----
+    if (ui._lastCoins == null) ui._lastCoins = p.coins;
+    if (p.coins > ui._lastCoins) {
+      var gainCoins = p.coins - ui._lastCoins;
+      if (!ui.coinFx) ui.coinFx = [];
+      var nCoins = Math.min(8, Math.max(3, Math.ceil(gainCoins / 25)));
+      for (var ci = 0; ci < nCoins; ci++) {
+        ui.coinFx.push({
+          t0: t + ci * 0.07,
+          sx: 640 + (ci - (nCoins - 1) / 2) * 34,
+          sy: 356 + (ci % 2) * 22,
+          tx: b.x + 30, ty: b.y + 22
+        });
+      }
+      ui._lastCoins = p.coins;
+    } else if (p.coins < ui._lastCoins) {
+      ui._lastCoins = p.coins;
+    }
+    if (ui.coinFx && ui.coinFx.length) {
+      var remainCoins = [];
+      for (var cf = 0; cf < ui.coinFx.length; cf++) {
+        var fc = ui.coinFx[cf];
+        var cage = t - fc.t0;
+        if (cage < 0) { remainCoins.push(fc); continue; }
+        var cdur = 0.8;
+        if (cage >= cdur) continue;
+        var ck = cage / cdur;
+        var ce = 1 - Math.pow(1 - ck, 2.2);
+        var cfx = fc.sx + (fc.tx - fc.sx) * ce;
+        var cfy = fc.sy + (fc.ty - fc.sy) * ce - Math.sin(ck * Math.PI) * 46;
+        ctx.save();
+        ctx.globalAlpha = ck > 0.75 ? Math.max(0, (1 - ck) / 0.25) : 1;
+        ctx.shadowColor = 'rgba(255,212,121,0.95)';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(cfx, cfy, 9, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd479';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#b8862b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#fff3c4';
+        ctx.beginPath();
+        ctx.arc(cfx - 2.5, cfy - 2.5, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        remainCoins.push(fc);
+      }
+      ui.coinFx = remainCoins;
+    }
   };
 
   apps.tapPremium = function (win, x, y, env) {
